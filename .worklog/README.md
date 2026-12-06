@@ -63,7 +63,7 @@ The first command should list the commits for that decision. The second should s
 - **Options considered:** let the LLM write the path and store it; store a generated plan and patch it on every change; store only facts (claims, goal, progress per skill ID) and recompute the plan with a pure function on every request.
 - **Choice:** recompute. `plan` is pure (no I/O, clock or LLM); `learner` stores facts and records a version whenever the recomputed plan differs.
 - **Why:** progress keyed by stable skill ID is kept automatically when anything changes, and there is no stored plan to get out of sync. The LLM can be absent and nothing breaks. Trade-off: step text comes from templates, so it is generic without the agent.
-- **Agent's role:** the agent wrote the planner and the tests. I set the rule that the LLM never writes skills, prerequisites or progress directly.
+- **Agent's role:** the agent wrote the planner and the tests. My brief set the rule that the LLM never writes skills, prerequisites or progress directly.
 - **Commits:**
 - **Looking back:**
 
@@ -75,7 +75,19 @@ The first command should list the commits for that decision. The second should s
 - **Options considered:** edit `skills.json`; ask the LLM for relationships at run time; keep the official file untouched and add a hand-written `supplement.json` whose every relationship is tagged with its source.
 - **Choice:** the separate supplement. The official parent counts as a prerequisite except for three listed exceptions (for example Kotlin under Android). Sibling skills under one official parent get a small transfer credit derived from the official graph itself.
 - **Why:** judges can see exactly what is Proxify data and what is my estimate, and the UI shows the source next to each relationship. Loading fails if the supplement names an unknown skill or creates a cycle. Trade-off: the numbers are my estimates, not measured.
-- **Agent's role:** the agent drafted the supplement. I reviewed the prerequisite exceptions.
+- **Agent's role:** the agent drafted the supplement, including the exceptions and every number in it. I asked for the official and supplemental data to be kept visibly apart.
+- **Commits:**
+- **Looking back:**
+
+### D4. The agent proposes, the planner validates, the learner confirms
+
+- **When:** day 4
+- **Area:** agent feature
+- **Context:** the agent should do real work on the plan (argue about order, drop what I already know) without being able to corrupt it, and the service must keep working when the LLM call fails.
+- **Options considered:** one prompt that returns a new plan as text; a chat that only explains; a tool-calling loop where the model reads the plan through tools and submits typed changes that go through the same `State.Apply` validation as the UI.
+- **Choice:** the tool loop. The model gets four read tools and `propose_plan_revision`. A rejected revision goes back to the model as a tool result so it can correct itself. Valid ones wait for my confirmation. Every call is stored and shown. Provider failures are classified (timeout, 429, auth, 5xx, bad output), temporary ones retried with backoff, and the answer falls back to a planner-computed review that is labelled as fallback.
+- **Why:** one validation path for humans and the model, so the model cannot do anything I cannot. Failures are injected at the `http.RoundTripper`, so the demo and the tests exercise the real client code. Trade-off: a small local model needs several round trips, so answers take a while.
+- **Agent's role:** the agent designed the tool set and wrote the scripted fake LLM for tests. I picked a local llama.cpp server over a hosted key so judges can run it without an account.
 - **Commits:**
 - **Looking back:**
 
