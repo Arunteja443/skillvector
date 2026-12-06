@@ -91,6 +91,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D5. Server-rendered pages and one JSON file per learner
+
+- **When:** day 4
+- **Area:** interface, data
+- **Context:** judges must see all five capabilities on screen and run the service locally with no setup. I come from JavaScript-heavy front ends, where the reflex is a single-page app and a database.
+- **Options considered:** a JSON API plus a React front end; HTMX; plain `html/template` pages with form posts and redirects. For data: SQLite through a driver module, or one JSON file per learner written atomically.
+- **Choice:** plain templates and forms (ten lines of JavaScript for a waiting state), JSON files with write-to-temp-then-rename, all changes inside `store.Update` so a failed operation saves nothing.
+- **Why:** it keeps the build to `go run .` with nothing to install, the browser does validation and navigation for free, and `html/template` escapes model output by context, which matters when an LLM writes text onto the page. Trade-off: full page reloads, one process-wide lock, and an agent answer blocks its request until it is done.
+- **Agent's role:** the agent wrote the handlers and templates and the end-to-end `httptest` suite that drives the real handlers against a scripted fake LLM.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

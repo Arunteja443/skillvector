@@ -1,0 +1,99 @@
+{{define "content"}}
+<h1>Learning path</h1>
+{{if not .V.Steps}}
+<p class="empty">{{if .L.Goal.Targets}}You already cover this goal — there is nothing left to learn. Try the deep strategy below or a new goal.{{else}}No path yet. <a href="/l/{{.L.ID}}/profile">Pick a goal</a> first.{{end}}</p>
+{{else}}
+<p>{{len .V.Steps}} steps, ordered so every prerequisite comes first. <b>{{hrs .V.HoursLeft}} h</b> left — about {{.V.Schedule.Sessions}} sessions of {{.L.MinutesPerDay}} min, finishing around {{day .V.Schedule.Finish}}. Hours are estimates.</p>
+{{end}}
+
+{{template "proposals" .}}
+
+{{if .L.Goal.Targets}}
+<section class="options" aria-label="Strategies">
+  {{range .Options}}
+  <form method="post" action="/l/{{$.L.ID}}/change" class="card option {{if .Current}}current{{end}}">
+    <input type="hidden" name="page" value="path"><input type="hidden" name="op" value="set_strategy"><input type="hidden" name="strategy" value="{{.Strategy}}">
+    <h3>{{.Strategy}}</h3>
+    <p class="num">{{hrs .Hours}} h · {{.Steps}} steps · {{.Finish.Format "2 Jan"}}</p>
+    <p class="muted">{{.Coverage}}</p>
+    {{if .Current}}<span class="tag">current</span>{{else}}<button>Switch</button>{{end}}
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+<ol class="steps">
+{{range $i, $s := .V.Steps}}
+<li id="s{{num $s.Skill}}" class="card step {{$s.Status}} {{if $s.Locked}}locked{{end}} {{if and $.V.Next (eq $.V.Next.Skill $s.Skill)}}next{{end}}">
+  <header>
+    <span class="n">{{$s.N}}</span>
+    <h2>{{$s.Name}} <small>{{$s.From}} → {{$s.Required}}</small></h2>
+    <span class="status {{$s.Status}}">{{label $s.Status}}</span>
+    {{if and $.V.Next (eq $.V.Next.Skill $s.Skill)}}<span class="tag next">next</span>{{end}}
+    <span class="num">{{if $s.Open}}{{hrs $s.HoursLeft}} h left{{else}}{{hrs $s.HoursPlan}} h{{end}}</span>
+  </header>
+  {{if $s.Reason}}<p class="note">{{$s.Reason}}</p>{{end}}
+  {{if $s.Evidence}}<p class="note">Evidence: {{$s.Evidence}}</p>{{end}}
+  {{if $s.Locked}}<p class="note">Waits for: {{range $j, $w := $s.WaitingOn}}{{if $j}}, {{end}}{{$w}}{{end}}.</p>{{end}}
+  {{if $s.Open}}
+  <p><b>Objective.</b> {{$s.Objective}} {{$s.Why}}</p>
+  {{if $s.Transfer}}<p class="transfer"><b>Head start.</b> {{$s.Transfer}} <small>({{pct $s.Credit.Saving}}% less effort; {{$s.Credit.Basis}})</small></p>{{end}}
+  <p><b>Exercise.</b> {{$s.Exercise}}</p>
+  <p><b>You will be able to say:</b> {{$s.Outcome}}{{if $s.Resource}} · <a href="{{$s.Resource}}" rel="noopener noreferrer" target="_blank">Official documentation</a>{{end}}</p>
+  {{if $s.Minutes}}<p class="muted">{{$s.Minutes}} minutes logged.</p>{{end}}
+
+  {{with index $.L.Assessments $s.Skill}}{{if .Questions}}
+  <section class="quiz">
+    <p class="eyebrow">AI assessment · provisional evidence, not proof</p>
+    {{if .Graded}}
+      <p><b>{{.Score}}/100</b> (pass mark {{$.PassMark}}). {{.Feedback}}</p>
+    {{else}}
+    <form method="post" action="/l/{{$.L.ID}}/assess/grade" data-busy="Grading…">
+      <input type="hidden" name="skill" value="{{num $s.Skill}}">
+      {{range $q, $text := .Questions}}<label>{{$text}}<textarea name="answer" rows="3" maxlength="1200" required></textarea></label>{{end}}
+      <button class="primary">Submit answers</button>
+    </form>
+    {{end}}
+  </section>
+  {{end}}{{end}}
+
+  <details class="actions" {{if and $.V.Next (eq $.V.Next.Skill $s.Skill)}}open{{end}}>
+    <summary>Update this step</summary>
+    {{if not $s.Locked}}
+    <form method="post" action="/l/{{$.L.ID}}/status" class="criteria">
+      <input type="hidden" name="skill" value="{{num $s.Skill}}"><input type="hidden" name="status" value="completed">
+      <b>Done when all of these are true:</b>
+      {{range $s.Criteria}}<label class="check"><input type="checkbox" required> {{.}}</label>{{end}}
+      <button class="primary">Mark complete</button>
+    </form>
+    {{end}}
+    <div class="row">
+      {{if and (eq $s.Status "not_started") (not $s.Locked)}}
+      <form method="post" action="/l/{{$.L.ID}}/status"><input type="hidden" name="skill" value="{{num $s.Skill}}"><input type="hidden" name="status" value="in_progress"><button>Start</button></form>
+      {{end}}
+      {{if eq $s.Status "blocked"}}
+      <form method="post" action="/l/{{$.L.ID}}/status"><input type="hidden" name="skill" value="{{num $s.Skill}}"><input type="hidden" name="status" value="in_progress"><button>Unblock</button></form>
+      {{end}}
+      {{with prev $.V.Steps $i}}
+      <form method="post" action="/l/{{$.L.ID}}/change">
+        <input type="hidden" name="page" value="path"><input type="hidden" name="op" value="move_before"><input type="hidden" name="skill" value="{{$s.Name}}"><input type="hidden" name="before" value="{{.Name}}">
+        <button>Move before {{.Name}}</button>
+      </form>
+      {{end}}
+      <form method="post" action="/l/{{$.L.ID}}/assess" data-busy="Writing questions…"><input type="hidden" name="skill" value="{{num $s.Skill}}"><button>I know this — test me</button></form>
+    </div>
+    <form method="post" action="/l/{{$.L.ID}}/status" class="inline">
+      <input type="hidden" name="skill" value="{{num $s.Skill}}">
+      <label class="sr" for="r{{num $s.Skill}}">Reason</label>
+      <input id="r{{num $s.Skill}}" name="reason" required maxlength="300" placeholder="Reason (required)">
+      <button name="status" value="skipped">Skip</button>
+      <button name="status" value="blocked">I'm blocked</button>
+    </form>
+  </details>
+  {{else}}
+  <form method="post" action="/l/{{$.L.ID}}/status"><input type="hidden" name="skill" value="{{num $s.Skill}}"><input type="hidden" name="status" value="not_started"><button class="quiet">Reopen</button></form>
+  {{end}}
+</li>
+{{end}}
+</ol>
+{{end}}

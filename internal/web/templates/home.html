@@ -1,0 +1,32 @@
+{{define "content"}}
+<section class="hero">
+  <h1>What you already know is a head start.</h1>
+  <p>Tell SkillVector your skills and where you want to go. It works out what you can skip, what carries over from another stack, and the shortest ordered path through the rest.</p>
+  <div class="row">
+    <form method="post" action="/learners" class="inline">
+      <label class="sr" for="name">Your name</label>
+      <input id="name" name="name" placeholder="Your name" required maxlength="80" autocomplete="off">
+      <button class="primary">Start a profile</button>
+    </form>
+    <form method="post" action="/demo"><button>Load a demo learner</button></form>
+  </div>
+</section>
+{{if .Learners}}
+<h2>Learners on this machine</h2>
+<table>
+  <thead><tr><th>Name</th><th>Role</th><th>Goal</th><th></th></tr></thead>
+  <tbody>
+  {{range .Learners}}
+  <tr>
+    <td><a href="/l/{{.ID}}">{{.Name}}</a></td>
+    <td>{{.Role}}</td>
+    <td>{{if .Goal.Name}}{{.Goal.Name}}{{else}}<span class="muted">not set</span>{{end}}</td>
+    <td class="right"><form method="post" action="/l/{{.ID}}/delete"><button class="quiet">Delete</button></form></td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No learners yet. Start a profile, or load the demo learner: a senior Python developer who wants to become a Go backend engineer.</p>
+{{end}}
+{{end}}

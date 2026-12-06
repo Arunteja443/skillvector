@@ -1,0 +1,76 @@
+{{define "content"}}
+<h1>Gap analysis</h1>
+{{if not .V.Analysis.Gaps}}
+<p class="empty">Nothing to analyse yet. <a href="/l/{{.L.ID}}/profile">Pick a goal</a> first.</p>
+{{else}}
+<p>For <b>{{.L.Goal.Name}}</b> ({{.L.Strategy}} strategy) the skill graph asks for {{len .V.Analysis.Gaps}} skills. You already cover <b>{{pct .V.Analysis.KnownShare}}%</b> of that effort, which saves about <b>{{hrs .V.Analysis.HoursSaved}} h</b> of the {{hrs .V.Analysis.HoursFromZero}} h a beginner would need.</p>
+
+{{with .Diagram}}
+<figure class="card">
+  <svg viewBox="0 0 {{.W}} {{.H}}" width="{{.W}}" height="{{.H}}" role="img" aria-label="Skills needed for the goal, prerequisites on the left">
+    {{range .Edges}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" class="{{if .Supplemental}}sup{{end}}"/>{{end}}
+    {{range .Nodes}}<g class="{{.Class}}"><rect x="{{.X}}" y="{{.Y}}" width="160" height="30" rx="6"/><text x="{{.X}}" y="{{.Y}}" dx="80" dy="20" text-anchor="middle">{{.Name}}</text></g>{{end}}
+  </svg>
+  <figcaption>
+    <span class="key met">you have it</span><span class="key partial">partly</span><span class="key missing">missing</span><span class="key completed">completed here</span><span class="key next">next step</span>
+    · solid line: official graph · dashed line: supplemental prerequisite
+  </figcaption>
+</figure>
+{{end}}
+
+<table>
+  <thead><tr><th>Skill</th><th>Why it is here</th><th>Needs</th><th>You have</th><th>Verdict</th><th class="right">Hours</th><th></th></tr></thead>
+  <tbody>
+  {{range $g := .V.Analysis.Gaps}}
+  <tr>
+    <td><b>{{$g.Name}}</b>{{if custom $g.Skill}} <span class="tag">custom</span>{{end}}<br><span class="tag {{$g.Kind}}">{{$g.Kind}}</span></td>
+    <td>{{$g.Why}}</td>
+    <td>{{$g.Required}}</td>
+    <td>{{$g.Have}}{{if $g.HaveNote}}<br><small>{{$g.HaveNote}}</small>{{end}}</td>
+    <td>
+      {{$v := verdict $g}}<span class="verdict {{$v}}">{{$v}}</span>
+      {{with $g.Credit}}<br><small>{{pct .Saving}}% carried over from {{$.V.Graph.Name .From}} ({{.Basis}}). Reuse: {{.Carries}}. New: {{.Differs}}.</small>{{end}}
+    </td>
+    <td class="right num">{{if eq $v "skip"}}<s>{{hrs $g.HoursFull}}</s> 0{{else}}{{if ne (hrs $g.HoursFull) (hrs $g.HoursPlan)}}<s>{{hrs $g.HoursFull}}</s> {{end}}{{hrs $g.HoursPlan}}{{end}}</td>
+    <td class="right">
+      <form method="post" action="/l/{{$.L.ID}}/change">
+        <input type="hidden" name="page" value="gaps"><input type="hidden" name="op" value="remove_skill"><input type="hidden" name="skill" value="{{$g.Name}}">
+        <button class="quiet" aria-label="Remove {{$g.Name}} from the analysis">Remove</button>
+      </form>
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+
+<section class="split">
+  <form method="post" action="/l/{{.L.ID}}/change">
+    <h2>Add a skill to the analysis</h2>
+    <input type="hidden" name="page" value="gaps"><input type="hidden" name="op" value="add_skill">
+    <div class="inline">
+      <label class="sr" for="add">Skill</label>
+      <input id="add" name="skill" list="skills" required placeholder="Redis, GraphQL…" autocomplete="off">
+      <button>Add</button>
+    </div>
+    <p class="muted">Its prerequisites come with it. Removing a prerequisite that another step still needs is refused.</p>
+    <datalist id="skills">{{range .Skills}}<option value="{{.Name}}">{{end}}</datalist>
+  </form>
+  <div>
+    <h2>Removed by you</h2>
+    {{if .L.Removed}}
+    <ul class="tight">
+    {{range .L.Removed}}
+      <li>
+        <form method="post" action="/l/{{$.L.ID}}/change" class="inline">
+          <input type="hidden" name="page" value="gaps"><input type="hidden" name="op" value="add_skill"><input type="hidden" name="skill" value="{{$.V.Graph.Name .}}">
+          {{$.V.Graph.Name .}} <button class="quiet">Put back</button>
+        </form>
+      </li>
+    {{end}}
+    </ul>
+    {{else}}<p class="muted">Nothing removed.</p>{{end}}
+  </div>
+</section>
+<p><a class="button primary" href="/l/{{.L.ID}}/path">See the learning path →</a></p>
+{{end}}
+{{end}}

@@ -1,0 +1,94 @@
+{{define "content"}}
+<h1>Profile</h1>
+<section class="card">
+  <h2>About you</h2>
+  <form method="post" action="/l/{{.L.ID}}/profile" class="grid">
+    <label>Name <input name="name" value="{{.L.Name}}" required maxlength="80"></label>
+    <label>Current role <input name="role" value="{{.L.Role}}" maxlength="80" placeholder="Senior Python Developer"></label>
+    <label>Learning time per day
+      <select name="minutes">
+        {{$m := .L.MinutesPerDay}}
+        {{if and (ne $m 10) (ne $m 20) (ne $m 30) (ne $m 60)}}<option value="{{$m}}" selected>{{$m}} minutes</option>{{end}}
+        <option value="10" {{if eq $m 10}}selected{{end}}>10 minutes</option>
+        <option value="20" {{if eq $m 20}}selected{{end}}>20 minutes</option>
+        <option value="30" {{if eq $m 30}}selected{{end}}>30 minutes</option>
+        <option value="60" {{if eq $m 60}}selected{{end}}>60 minutes</option>
+      </select>
+    </label>
+    <label>Target date (optional) <input type="date" name="deadline" value="{{.L.Deadline}}" min="{{.V.Today.Format "2006-01-02"}}"></label>
+    <label>How you learn best
+      <select name="style">
+        <option {{if eq .L.Style "hands-on"}}selected{{end}}>hands-on</option>
+        <option {{if eq .L.Style "reading"}}selected{{end}}>reading</option>
+        <option {{if eq .L.Style "video"}}selected{{end}}>video</option>
+      </select>
+    </label>
+    <div class="end"><button class="primary">Save</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Your skills</h2>
+  <p class="muted">Levels are your own estimate. A level you have held for a short time is counted lower until you show otherwise: under 6 months counts as Aware, under 18 months as Working, under 3 years as Proficient.</p>
+  {{if .L.Claims}}
+  <table>
+    <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th>Counted as</th><th></th></tr></thead>
+    <tbody>
+    {{range $c := .L.Claims}}
+    <tr>
+      <td>{{$.V.Graph.Name $c.Skill}}{{if custom $c.Skill}} <span class="tag">custom</span>{{end}}</td>
+      <td colspan="2">
+        <form method="post" action="/l/{{$.L.ID}}/claims" class="inline">
+          <input type="hidden" name="skill" value="{{$.V.Graph.Name $c.Skill}}">
+          <select name="level" aria-label="Level">{{range levels}}<option value="{{num .}}" {{if eq . $c.Level}}selected{{end}}>{{.}}</option>{{end}}</select>
+          <input type="number" name="years" value="{{$c.Years}}" min="0" max="60" step="0.1" aria-label="Years of experience">
+          <button class="quiet">Update</button>
+        </form>
+      </td>
+      <td>{{trusted $c}}</td>
+      <td class="right">
+        <form method="post" action="/l/{{$.L.ID}}/claims">
+          <input type="hidden" name="skill" value="{{$.V.Graph.Name $c.Skill}}"><input type="hidden" name="level" value="0"><input type="hidden" name="years" value="0">
+          <button class="quiet">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="empty">No skills yet. Add what you work with today, even if it seems unrelated to your goal — that is where transfer credit comes from.</p>{{end}}
+  <form method="post" action="/l/{{.L.ID}}/claims" class="inline add">
+    <label>Add a skill <input name="skill" list="skills" required maxlength="60" placeholder="Python, k8s, Postgres…" autocomplete="off"></label>
+    <label>Level <select name="level">{{range levels}}<option value="{{num .}}" {{if eq (num .) "2"}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <label>Years <input type="number" name="years" value="1" min="0" max="60" step="0.1"></label>
+    <button>Add</button>
+  </form>
+  <p class="muted">Names and common aliases match the official skill graph. Anything else is saved as a custom skill.</p>
+  <datalist id="skills">{{range .Skills}}<option value="{{.Name}}">{{end}}</datalist>
+</section>
+
+<section class="card">
+  <h2>Your goal</h2>
+  {{if .L.Goal.Name}}<p>Current {{.L.Goal.Kind}} goal: <b>{{.L.Goal.Name}}</b> —
+    {{range $i, $t := .L.Goal.Targets}}{{if $i}}, {{end}}{{$.V.Graph.Name $t.Skill}} ({{$t.Level}}){{end}}.
+    Changing it keeps every step you have completed.</p>{{end}}
+  <div class="split">
+    <form method="post" action="/l/{{.L.ID}}/goal">
+      <h3>Pick a role, stack or project</h3>
+      <label class="sr" for="preset">Preset goal</label>
+      <select id="preset" name="preset" required>
+        {{range .Goals}}<option value="{{.ID}}" {{if eq .Name $.L.Goal.Name}}selected{{end}}>{{.Name}} ({{.Kind}})</option>{{end}}
+      </select>
+      <button class="primary">Set goal</button>
+    </form>
+    <form method="post" action="/l/{{.L.ID}}/goal">
+      <h3>Or describe your own</h3>
+      <label>Name <input name="name" required maxlength="80" placeholder="Payments service rewrite"></label>
+      <label>Kind <select name="kind"><option>project</option><option>stack</option><option>role</option></select></label>
+      <label>Skills it needs <input name="targets" required placeholder="Golang:3, Redis:2, Kubernetes" list="skills"></label>
+      <p class="muted">Comma separated. Optional level after a colon: 1 Aware, 2 Working, 3 Proficient, 4 Expert.</p>
+      <button>Set custom goal</button>
+    </form>
+  </div>
+</section>
+{{end}}

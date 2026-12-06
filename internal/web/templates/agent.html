@@ -1,0 +1,53 @@
+{{define "content"}}
+<h1>Learning Strategist</h1>
+<p>An LLM that reads your actual plan through tools, argues with you about it, and proposes changes. It cannot change anything itself: the planner checks every proposal and you decide.</p>
+
+{{if .LLM}}
+<p class="flash warn" role="status"><b>Fallback mode.</b> The LLM is not reachable ({{.LLM}}). You still get a review computed by the planner, and every manual control on the path page works.</p>
+{{else}}
+<p class="muted">LLM reachable · model {{.Model}}</p>
+{{end}}
+
+<section class="card">
+  <form method="post" action="/l/{{.L.ID}}/agent" data-busy="Reading your plan…">
+    <label for="q">Challenge the plan</label>
+    <textarea id="q" name="question" rows="3" maxlength="1000" required placeholder="Why do I need Linux before Docker? I already know Git from daily use. I only have 10 minutes a day."></textarea>
+    <button class="primary">Ask</button>
+  </form>
+  <form method="post" action="/l/{{.L.ID}}/agent" class="chips" data-busy="Reading your plan…">
+    <button name="question" value="Review my plan. What is the single most useful change?">Review my plan</button>
+    <button name="question" value="I use Git every day at work. Why is it on my path? Skip it if that is safe.">I already know Git</button>
+    <button name="question" value="I want to start with Docker before Linux. Move it first.">Docker before Linux</button>
+    <button name="question" value="I only have 10 minutes a day from now on. What should change?">Only 10 minutes a day</button>
+  </form>
+</section>
+
+{{template "proposals" .}}
+
+{{range reverse .L.Runs}}
+<article class="card run">
+  <p class="eyebrow">{{stamp .At}} ·
+    {{if eq .Mode "llm"}}<span class="tag llm">LLM · {{.Model}}</span>{{else}}<span class="tag fallback">Fallback · {{.Failure}}</span>{{end}}
+    · {{.Millis}} ms</p>
+  <p class="q">{{.Question}}</p>
+  {{if eq .Mode "fallback"}}<p class="muted">The LLM could not answer, so this is the planner's own review — no model wrote it.</p>{{end}}
+  <p class="a">{{.Answer}}</p>
+  {{if .ProposalID}}<p class="muted">Produced proposal {{.ProposalID}}.</p>{{end}}
+  {{if .Calls}}
+  <details>
+    <summary>What it did: {{len .Calls}} tool call{{if ne (len .Calls) 1}}s{{end}}</summary>
+    <ol class="calls">
+      {{range .Calls}}
+      <li class="{{if .OK}}ok{{else}}bad{{end}}">
+        <code>{{.Tool}}({{.Args}})</code> {{if not .OK}}<span class="tag fallback">rejected</span>{{end}}
+        <pre>{{.Result}}</pre>
+      </li>
+      {{end}}
+    </ol>
+  </details>
+  {{end}}
+</article>
+{{else}}
+<p class="empty">No questions yet. Try one of the buttons above: each makes the strategist look at your real plan.</p>
+{{end}}
+{{end}}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillVector{{with .L}} · {{.Name}}{{end}}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Skill<b>Vector</b></a>
+  {{with .L}}
+  <nav aria-label="Learner">
+    <a href="/l/{{.ID}}" {{if eq $.Page "dashboard"}}aria-current="page"{{end}}>Today</a>
+    <a href="/l/{{.ID}}/profile" {{if eq $.Page "profile"}}aria-current="page"{{end}}>Profile</a>
+    <a href="/l/{{.ID}}/gaps" {{if eq $.Page "gaps"}}aria-current="page"{{end}}>Gaps</a>
+    <a href="/l/{{.ID}}/path" {{if eq $.Page "path"}}aria-current="page"{{end}}>Path</a>
+    <a href="/l/{{.ID}}/agent" {{if eq $.Page "agent"}}aria-current="page"{{end}}>Strategist{{if .Pending}} <span class="count">{{len .Pending}}</span>{{end}}</a>
+    <a href="/l/{{.ID}}/history" {{if eq $.Page "history"}}aria-current="page"{{end}}>History</a>
+  </nav>
+  <span class="who">{{.Name}}</span>
+  {{end}}
+</header>
+<main>
+  {{if .Err}}<p class="flash err" role="alert">{{.Err}}</p>{{end}}
+  {{if .Msg}}<p class="flash ok" role="status">{{.Msg}}</p>{{end}}
+  {{if .Fault}}<p class="flash warn" role="status">Failure simulation is on: every LLM call fails with “{{.Fault}}”. Everything else keeps working. Turn it off under Demo controls.</p>{{end}}
+  {{template "content" .}}
+</main>
+<footer>
+  <details {{if or .Fault .Offset}}open{{end}}>
+    <summary>Demo controls</summary>
+    <div class="row">
+      <form method="post" action="/dev/fault" class="inline">
+        <input type="hidden" name="back" value="{{.Back}}">
+        <label>LLM failure simulation
+          <select name="fault">
+            {{range .Faults}}<option value="{{.Fault}}" {{if eq .Fault $.Fault}}selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+        </label>
+        <button>Set</button>
+      </form>
+      <form method="post" action="/dev/clock" class="inline">
+        <input type="hidden" name="back" value="{{.Back}}">
+        <label>Pretend today is this many days later
+          <input type="number" name="days" min="0" max="365" value="{{.Offset}}">
+        </label>
+        <button>Set</button>
+      </form>
+      <span class="muted">Today: {{day .Now}}</span>
+    </div>
+  </details>
+  <p class="muted">Skills come from Proxify's official skill graph. Prerequisites marked “supplemental”, transfer credit and hours are this project's own estimates.</p>
+</footer>
+</body>
+</html>
+
+{{define "proposals"}}
+{{range .L.Pending}}
+<section class="card proposal" aria-label="Proposed plan revision">
+  <p class="eyebrow">Proposed by the {{.Source}} · validated by the planner · waiting for you</p>
+  <h3>{{.Reason}}</h3>
+  <ul>{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
+  <p class="muted">Effect: {{range .Preview}}{{.}} {{end}}</p>
+  <form method="post" action="/l/{{$.L.ID}}/proposals/{{.ID}}" class="inline">
+    <input type="hidden" name="page" value="{{if ne $.Page "dashboard"}}{{$.Page}}{{end}}">
+    <button name="decision" value="apply" class="primary">Apply</button>
+    <button name="decision" value="reject">Reject</button>
+  </form>
+</section>
+{{end}}
+{{end}}
