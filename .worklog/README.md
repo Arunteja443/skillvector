@@ -1,0 +1,86 @@
+# Work log
+
+Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
+
+Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
+
+## Linking decisions to your git history
+
+Every decision must be traceable in your commits. Follow these three rules:
+
+1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
+2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
+3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
+
+   ```
+   Add retry wrapper for outbound HTTP calls
+
+   Decision: D4
+   ```
+
+   A commit that carries out more than one decision gets one trailer line per decision.
+
+Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
+
+Check your links before you submit:
+
+```
+git log --grep="Decision: D4" --oneline
+git log --oneline -- .worklog/README.md
+```
+
+The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+
+## About your build
+
+| | |
+|---|---|
+| Stack you built in | Go 1.27, standard library only (medium distance) |
+| Interface (API, CLI, UI, other) | Server-rendered web UI |
+| Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2) |
+| LLM used in the agent feature | Any OpenAI-compatible endpoint; developed against a local llama.cpp server |
+| Extensions built, if any | See README |
+
+## Decisions
+
+### D1. Go with the standard library only
+
+- **When:** day 4
+- **Area:** architecture, tooling
+- **Context:** I had to pick a stack in my medium tier (Go, Kotlin, Java) and a way to build a web service in it. The entry is scored on how idiomatic the code is, so the framework choice matters more than usual.
+- **Options considered:** Go with Gin or Echo plus templ/HTMX and SQLite; Go with only the standard library (`net/http` pattern routing, `html/template`, `embed`, `encoding/json`, `log/slog`).
+- **Choice:** standard library only, zero third-party modules.
+- **Why:** since Go 1.22 the built-in mux routes on method and path, so a router adds nothing here. Small dependency-free programs are what Go people mean by idiomatic. Trade-off: forms and templates are more manual than with a framework, and there is no SQL database.
+- **Agent's role:** the agent proposed the layout (`internal/skills`, `plan`, `learner`, `store`, `agent`, `web`). I chose Go over the agent's Kotlin recommendation.
+- **Commits:**
+- **Looking back:**
+
+### D2. A deterministic planner; the plan is derived, never stored
+
+- **When:** day 4
+- **Area:** architecture, data
+- **Context:** the path must survive goal changes, pace changes and a dead LLM without losing progress.
+- **Options considered:** let the LLM write the path and store it; store a generated plan and patch it on every change; store only facts (claims, goal, progress per skill ID) and recompute the plan with a pure function on every request.
+- **Choice:** recompute. `plan` is pure (no I/O, clock or LLM); `learner` stores facts and records a version whenever the recomputed plan differs.
+- **Why:** progress keyed by stable skill ID is kept automatically when anything changes, and there is no stored plan to get out of sync. The LLM can be absent and nothing breaks. Trade-off: step text comes from templates, so it is generic without the agent.
+- **Agent's role:** the agent wrote the planner and the tests. I set the rule that the LLM never writes skills, prerequisites or progress directly.
+- **Commits:**
+- **Looking back:**
+
+### D3. Supplemental relationships live in their own labelled file
+
+- **When:** day 4
+- **Area:** data
+- **Context:** `skills.json` has only `id`, `name` and `parent_id`. Gap analysis needs prerequisites, transfer between skills and effort estimates, which the official graph does not have.
+- **Options considered:** edit `skills.json`; ask the LLM for relationships at run time; keep the official file untouched and add a hand-written `supplement.json` whose every relationship is tagged with its source.
+- **Choice:** the separate supplement. The official parent counts as a prerequisite except for three listed exceptions (for example Kotlin under Android). Sibling skills under one official parent get a small transfer credit derived from the official graph itself.
+- **Why:** judges can see exactly what is Proxify data and what is my estimate, and the UI shows the source next to each relationship. Loading fails if the supplement names an unknown skill or creates a cycle. Trade-off: the numbers are my estimates, not measured.
+- **Agent's role:** the agent drafted the supplement. I reviewed the prerequisite exceptions.
+- **Commits:**
+- **Looking back:**
+
+## Anything else
+
+- This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.
+- Effort hours and transfer factors are hand-written estimates.
+- Completion is self-reported against explicit criteria; AI assessment results are labelled provisional.

@@ -1,0 +1,5 @@
+/data/
+/skillvector
+*.tmp
+.env
+.DS_Store
