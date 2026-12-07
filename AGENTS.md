@@ -42,3 +42,8 @@ Never squash, rebase, amend pushed commits or force-push.
 
 `gofmt`, `go vet` and `go test ./...` are clean, the feature was exercised in the
 running app, and the README still describes what the app really does.
+
+## Session logs
+
+`scripts/export-session-logs.sh <claude project log dir>` writes redacted copies of the
+Claude Code session logs to `agent-logs/`. Read the output before committing it.
