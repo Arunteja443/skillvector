@@ -167,6 +167,7 @@ type View struct {
 	Done       int
 	MissedDays int
 	Slip       int // days the projected finish moved since the last recorded plan version
+	CatchUp    int // minutes per day that would win the slipped days back; 0 if nothing slipped
 }
 
 // Day returns midnight UTC of t's calendar date in t's own location, the
@@ -247,6 +248,9 @@ func Build(g *skills.Graph, s *State, now time.Time) (*View, error) {
 		if n := len(s.Versions); n > 0 {
 			if t, err := time.Parse(DateLayout, s.Versions[n-1].Finish); err == nil {
 				v.Slip = int(v.Schedule.Finish.Sub(t).Hours() / 24)
+			}
+			if days := v.Schedule.Sessions - v.Slip; v.Slip > 0 && days > 0 {
+				v.CatchUp = int(math.Ceil(v.HoursLeft * 60 / float64(days)))
 			}
 		}
 	}

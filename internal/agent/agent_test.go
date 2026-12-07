@@ -291,3 +291,14 @@ func TestAssessmentRepliesAreValidated(t *testing.T) {
 		}
 	})
 }
+
+func TestPingNeedsARealEndpoint(t *testing.T) {
+	for status, wantErr := range map[int]bool{200: false, 404: true, 401: true, 503: true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		err := (&Client{BaseURL: srv.URL, Model: "m"}).Ping(context.Background())
+		srv.Close()
+		if (err != nil) != wantErr {
+			t.Errorf("status %d: err = %v", status, err)
+		}
+	}
+}

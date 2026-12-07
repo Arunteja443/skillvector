@@ -35,7 +35,7 @@ func main() {
 func run(log *slog.Logger) error {
 	addr := flag.String("addr", "127.0.0.1:8090", "address to listen on")
 	dataDir := flag.String("data", "data", "directory for learner files")
-	llmURL := flag.String("llm-url", env("LLM_BASE_URL", "http://127.0.0.1:8080/v1"), "OpenAI-compatible base URL; empty disables the LLM")
+	llmURL := flag.String("llm-url", env("LLM_BASE_URL", "http://127.0.0.1:11434/v1"), "OpenAI-compatible base URL; empty disables the LLM")
 	llmModel := flag.String("llm-model", env("LLM_MODEL", "local"), "model name sent to the LLM endpoint")
 	llmTimeout := flag.Duration("llm-timeout", 60*time.Second, "time limit for one LLM request")
 	flag.Parse()

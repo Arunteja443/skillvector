@@ -232,6 +232,9 @@ func TestMissedSessionsMoveTheFinishDate(t *testing.T) {
 		t.Errorf("next day: %d missed days; want 0", got)
 	}
 	late := f.view(day0.AddDate(0, 0, 5))
+	if late.CatchUp <= f.s.MinutesPerDay || late.CatchUp > f.s.MinutesPerDay+2 {
+		t.Errorf("catch-up pace = %d min/day; want slightly above %d", late.CatchUp, f.s.MinutesPerDay)
+	}
 	if late.MissedDays != 4 || late.Slip != 4 {
 		t.Errorf("five days later: missed %d, slip %d; want 4 and 4 (one session was done)", late.MissedDays, late.Slip)
 	}

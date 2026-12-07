@@ -260,7 +260,7 @@ func (c *Client) Ping(ctx context.Context) error {
 		return &Error{Kind: AuthFailed, Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return &Error{Kind: RateLimited, Status: resp.StatusCode}
-	case resp.StatusCode >= 500:
+	case resp.StatusCode != http.StatusOK: // something answers, but it is not an LLM endpoint
 		return &Error{Kind: Unavailable, Status: resp.StatusCode}
 	}
 	return nil
