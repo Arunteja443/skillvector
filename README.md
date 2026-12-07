@@ -42,7 +42,7 @@ Flags: `-addr`, `-data`, `-llm-url`, `-llm-model`, `-llm-timeout` (`go run . -h`
 
 ### Test it
 
-    go test ./...                # 100+ cases, no internet, no LLM needed
+    go test ./...                # about 100 cases, no internet, no LLM needed
     go test -race ./...
     gofmt -l . && go vet ./...   # both print nothing
 
