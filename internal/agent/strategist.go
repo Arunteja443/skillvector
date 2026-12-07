@@ -109,8 +109,10 @@ func (a *Strategist) loop(ctx context.Context, s *session, question string) (str
 			unkept := s.proposal == nil && promise.MatchString(answer)
 			var nudge string
 			switch {
-			case len(s.calls) == 0 && !grounded:
+			case s.tools == 0 && !grounded:
 				grounded, nudge = true, nudgeGround
+			case s.tools == 0: // told once, still has not looked: do not pass a guess off as an answer
+				return "", &Error{Kind: BadResponse, Err: errors.New("answered twice without reading the plan")}
 			case unkept && !pressed && !s.rejected: // after a rejection, explaining is the right answer; do not push for a substitute
 				pressed, nudge = true, nudgePropose
 			case unkept:
@@ -161,6 +163,7 @@ type session struct {
 	st       *learner.State
 	now      time.Time
 	calls    []learner.ToolCall
+	tools    int // real tool calls made; guard records in calls do not count
 	proposal *learner.Proposal
 	rejected bool // the planner turned down a revision in this run
 }
@@ -169,6 +172,7 @@ type session struct {
 // arguments, a revision the planner rejects — is returned to the model as
 // text so it can correct itself, and recorded as evidence for the learner.
 func (s *session) call(name, args string) (result string, ok bool) {
+	s.tools++
 	v, err := learner.Build(s.g, s.st, s.now)
 	if err != nil {
 		return "error: the plan cannot be computed: " + err.Error(), false
@@ -206,13 +210,13 @@ func (s *session) call(name, args string) (result string, ok bool) {
 		if strings.TrimSpace(in.Reason) == "" {
 			return "REJECTED: reason is required", false
 		}
-		preview, err := s.st.Preview(s.g, in.Changes, s.now)
+		p, err := s.st.Propose(s.g, "strategist", truncate(in.Reason, 300), in.Changes, s.now)
 		if err != nil {
 			s.rejected = true
 			return "REJECTED by the planner: " + err.Error() + ". Fix the proposal or explain this to the learner.", false
 		}
-		s.proposal = &learner.Proposal{At: s.now, Source: "strategist", Reason: truncate(in.Reason, 300), Changes: in.Changes, Preview: preview}
-		return "VALID. Waiting for the learner to confirm. Effect: " + strings.Join(preview, " "), true
+		s.proposal = p
+		return "VALID. Waiting for the learner to confirm. Effect: " + strings.Join(p.Preview, " "), true
 	}
 	return fmt.Sprintf("error: unknown tool %q", name), false
 }

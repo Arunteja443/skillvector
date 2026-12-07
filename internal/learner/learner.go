@@ -36,7 +36,8 @@ type Progress struct {
 	Status   StepStatus   `json:"status"`
 	Reason   string       `json:"reason,omitempty"`
 	Evidence string       `json:"evidence,omitempty"`
-	Minutes  int          `json:"minutes,omitempty"`
+	Minutes  int          `json:"minutes,omitempty"` // logged towards the work still open
+	Banked   int          `json:"banked,omitempty"`  // logged before the step was last completed
 	Achieved skills.Level `json:"achieved,omitempty"`
 	Updated  time.Time    `json:"updated"`
 }
@@ -426,6 +427,9 @@ func (s *State) SetStatus(v *View, id skills.ID, status StepStatus, reason strin
 			return invalid("finish %s first", strings.Join(step.WaitingOn, ", "))
 		}
 		p.Achieved = step.Required
+		// The minutes paid for the level just reached. If the step is ever
+		// reopened for a higher level, they must not count against the new work.
+		p.Banked, p.Minutes = p.Banked+p.Minutes, 0
 		if reason == "" {
 			reason = "self-reported: all completion criteria confirmed"
 		}
@@ -774,6 +778,7 @@ type Proposal struct {
 	ID      string    `json:"id"`
 	At      time.Time `json:"at"`
 	Source  string    `json:"source"` // "strategist" or "assessment"
+	Basis   string    `json:"basis"`  // fingerprint of the plan it was validated against
 	Reason  string    `json:"reason"`
 	Changes []Change  `json:"changes"`
 	Preview []string  `json:"preview"`
@@ -813,6 +818,28 @@ type Assessment struct {
 
 const maxRuns = 20
 
+// fingerprint identifies a plan: its steps, their levels and order, what is
+// skipped, the pace and the strategy. Progress on steps does not change it.
+func fingerprint(v *View) string {
+	snap := snapshot(v, time.Time{})
+	return fmt.Sprint(snap.Steps, snap.Pace, v.State.Strategy)
+}
+
+// Propose validates changes against the current plan and returns a proposal
+// bound to that plan. Nothing is stored or applied. The error is the one
+// Apply would return.
+func (s *State) Propose(g *skills.Graph, source, reason string, changes []Change, now time.Time) (*Proposal, error) {
+	preview, err := s.Preview(g, changes, now)
+	if err != nil {
+		return nil, err
+	}
+	v, err := Build(g, s, now)
+	if err != nil {
+		return nil, err
+	}
+	return &Proposal{At: now, Source: source, Reason: reason, Changes: changes, Preview: preview, Basis: fingerprint(v)}, nil
+}
+
 // AddRun stores an agent run and its proposal, if any.
 func (s *State) AddRun(run AgentRun, p *Proposal) {
 	if p != nil {
@@ -827,9 +854,10 @@ func (s *State) AddRun(run AgentRun, p *Proposal) {
 	}
 }
 
-// Decide applies or rejects a pending proposal. Applying re-validates the
-// changes against the current state, which may have moved on since the
-// proposal was made.
+// Decide applies or rejects a pending proposal. A proposal is only good for
+// the plan it was validated against: if the goal, scope, pace or strategy
+// changed since — or another proposal was applied — it is marked stale and
+// refused, because its reason and its evidence were about a different plan.
 func (s *State) Decide(g *skills.Graph, id string, accept bool, now time.Time) (*Proposal, error) {
 	i := slices.IndexFunc(s.Proposals, func(p Proposal) bool { return p.ID == id })
 	if i < 0 || s.Proposals[i].Status != "pending" {
@@ -840,11 +868,24 @@ func (s *State) Decide(g *skills.Graph, id string, accept bool, now time.Time) (
 		s.Proposals[i].Status = "rejected"
 		return &s.Proposals[i], nil
 	}
+	v, err := Build(g, s, now)
+	if err != nil {
+		return nil, err
+	}
+	if p.Basis != fingerprint(v) {
+		s.Proposals[i].Status = "stale"
+		return &s.Proposals[i], invalid("the plan changed since this was proposed, so it no longer applies; ask again")
+	}
 	if err := s.Apply(g, p.Changes, now); err != nil {
 		s.Proposals[i].Status = "stale"
 		return &s.Proposals[i], err
 	}
 	s.Proposals[i].Status = "applied" // Apply replaced *s, so index into the new slice
+	for j := range s.Proposals {      // the others were made for the plan that just changed
+		if s.Proposals[j].Status == "pending" {
+			s.Proposals[j].Status = "stale"
+		}
+	}
 	return &s.Proposals[i], nil
 }
 

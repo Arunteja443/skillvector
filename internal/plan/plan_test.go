@@ -246,7 +246,7 @@ func TestSchedule(t *testing.T) {
 }
 
 func TestMissionFitsSession(t *testing.T) {
-	step := Step{Gap: Gap{Name: "Golang", HoursPlan: 2}, Exercise: "build it", Criteria: []string{"it runs"}}
+	step := Step{Gap: Gap{Name: "Golang", HoursPlan: 2, Hours: 2}, Exercise: "build it", Criteria: []string{"it runs"}}
 	tests := []struct {
 		done, per   int
 		session, of int

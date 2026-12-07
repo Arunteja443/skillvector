@@ -268,23 +268,106 @@ func TestEmptyProfileAndGoal(t *testing.T) {
 	}
 }
 
+func (f *fixture) propose(source string, changes ...Change) {
+	f.t.Helper()
+	p, err := f.s.Propose(f.g, source, "because", changes, day0)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.s.AddRun(AgentRun{Question: "q"}, p)
+}
+
 func TestDecideProposal(t *testing.T) {
 	f := newFixture(t, "go-backend")
-	f.s.AddRun(AgentRun{Question: "q"}, &Proposal{Changes: []Change{{Op: "skip_step", Skill: "Git", Reason: "daily user"}}})
-	f.s.AddRun(AgentRun{Question: "q"}, &Proposal{Changes: []Change{{Op: "add_skill", Skill: "Redis"}}})
-	if n := len(f.s.Pending()); n != 2 {
+	f.propose("strategist", Change{Op: "add_skill", Skill: "Redis"})
+	f.propose("strategist", Change{Op: "skip_step", Skill: "Git", Reason: "daily user"})
+	f.propose("strategist", Change{Op: "set_minutes", Minutes: 45})
+	if n := len(f.s.Pending()); n != 3 {
 		t.Fatalf("%d pending", n)
 	}
-	if _, err := f.s.Decide(f.g, "p1", true, day0); err != nil {
+	if _, err := f.s.Decide(f.g, "p1", false, day0); err != nil || len(f.s.Added) != 0 {
+		t.Errorf("reject: err %v, added %v", err, f.s.Added)
+	}
+	if _, err := f.s.Decide(f.g, "p2", true, day0); err != nil {
 		t.Fatal(err)
 	}
 	if git, _ := f.view(day0).Step(f.id("Git")); git.Status != Skipped {
 		t.Errorf("Git = %s; want skipped", git.Status)
 	}
-	if _, err := f.s.Decide(f.g, "p2", false, day0); err != nil || len(f.s.Added) != 0 {
-		t.Errorf("reject: err %v, added %v", err, f.s.Added)
+	// p3 was validated against the plan p2 just changed, so it is void too.
+	if len(f.s.Pending()) != 0 || f.s.Proposals[2].Status != "stale" {
+		t.Errorf("after applying p2: %d pending, p3 is %q; want none pending and p3 stale", len(f.s.Pending()), f.s.Proposals[2].Status)
 	}
-	if _, err := f.s.Decide(f.g, "p1", true, day0); !errors.Is(err, ErrInvalid) {
-		t.Errorf("deciding twice: err = %v", err)
+	for _, id := range []string{"p1", "p2", "p3", "p9"} {
+		if _, err := f.s.Decide(f.g, id, true, day0); !errors.Is(err, ErrInvalid) {
+			t.Errorf("deciding %s again: err = %v", id, err)
+		}
+	}
+}
+
+// A proposal carries evidence about one plan. An assessment that justified
+// skipping Git at Working level must not skip it once the goal asks for more.
+func TestProposalIsVoidOnceThePlanChanges(t *testing.T) {
+	changes := map[string]func(f *fixture){
+		"deeper strategy": func(f *fixture) {
+			if err := f.s.Apply(f.g, []Change{{Op: "set_strategy", Strategy: "deep"}}, day0); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+		"different goal": func(f *fixture) { f.setGoal("platform-engineer") },
+		"scope edit": func(f *fixture) {
+			if err := f.s.Apply(f.g, []Change{{Op: "add_skill", Skill: "Redis"}}, day0); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+	}
+	for name, change := range changes {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "go-backend")
+			f.propose("assessment", Change{Op: "skip_step", Skill: "Git", Reason: "AI assessment 80/100"})
+			change(f)
+			p, err := f.s.Decide(f.g, "p1", true, day0)
+			if !errors.Is(err, ErrInvalid) || p == nil || p.Status != "stale" {
+				t.Fatalf("err = %v, proposal = %+v; want a stale refusal", err, p)
+			}
+			if git, ok := f.view(day0).Step(f.id("Git")); ok && git.Status == Skipped {
+				t.Error("the stale proposal was applied anyway")
+			}
+		})
+	}
+	// Progress alone does not void a proposal: the plan is the same plan.
+	f := newFixture(t, "go-backend")
+	f.propose("strategist", Change{Op: "skip_step", Skill: "Git", Reason: "daily user"})
+	f.complete("Linux")
+	if _, err := f.s.Decide(f.g, "p1", true, day0); err != nil {
+		t.Errorf("after completing another step: %v", err)
+	}
+}
+
+// Minutes logged before a step was completed paid for the level reached
+// then. When a deeper plan reopens the step, the new work is all still open.
+func TestReopenedStepDoesNotReuseOldMinutes(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	if err := f.s.Apply(f.g, []Change{{Op: "move_before", Skill: "Git", Before: "Golang"}}, day0); err != nil {
+		t.Fatal(err)
+	}
+	for range 11 { // 220 minutes on a 3.6 h step
+		if err := f.s.LogSession(f.view(day0), 20, day0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.complete("Git")
+	if err := f.s.Apply(f.g, []Change{{Op: "set_strategy", Strategy: "deep"}}, day0); err != nil {
+		t.Fatal(err)
+	}
+	git, _ := f.view(day0).Step(f.id("Git"))
+	if git.Hours < 4 || git.HoursLeft() != git.Hours {
+		t.Errorf("reopened Git: %.1f h of new work but %.1f h left; old minutes were counted against it", git.Hours, git.HoursLeft())
+	}
+	if p := f.s.Progress[f.id("Git")]; p.Banked != 220 || p.Minutes != 0 {
+		t.Errorf("minutes: banked %d, open %d; want 220 and 0", p.Banked, p.Minutes)
+	}
+	if m := f.view(day0).Mission; m == nil || m.Skill != f.id("Git") || m.Session != 1 {
+		t.Errorf("mission after reopening = %+v; want session 1 on Git", m)
 	}
 }

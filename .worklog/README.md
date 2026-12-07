@@ -115,6 +115,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `48bc3e9`, `6a803d6`
 - **Looking back:** yes. The live run changed my mind about how much to trust a prompt. Next I would replace the regular expression with a structured final answer that has an explicit 'proposes change' field.
 
+### D7. A proposal is only valid for the plan it was made for
+
+- **When:** day 4
+- **Area:** agent feature, data integrity
+- **Context:** an independent Codex review found that a pending proposal could be applied after the plan had changed. An assessment that justified skipping Git at Working level would still skip it after the goal moved to Expert, because confirmation only re-checked that the operation was legal.
+- **Options considered:** re-validate the operations only (what I had); store the assessed level in each proposal and compare it; bind every proposal to a fingerprint of the plan (steps, levels, order, skips, pace, strategy) and refuse it when the fingerprint differs.
+- **Choice:** the fingerprint. A proposal whose plan has changed is marked stale and refused, and applying one proposal makes the other pending ones stale.
+- **Why:** a proposal is a reason plus evidence about one plan, not just a list of operations, and one rule covers the strategist and the assessment alike. Progress on steps does not change the fingerprint, so finishing a step does not void a proposal. Trade-off: a harmless change such as a new pace also voids pending proposals and the learner has to ask again.
+- **Agent's role:** Codex found it by reading the code; Claude Code confirmed it, wrote the failing test first and implemented the fix. The same review found two more defects fixed in the same commit: old minutes counted against a reopened step, and the grounding guard accepting a second ungrounded answer.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

@@ -476,7 +476,7 @@ type Mission struct {
 
 // NewMission sizes the next session of a step to the learner's daily budget.
 func NewMission(s Step, minutesDone, minutesPerDay int) Mission {
-	total := max(int(math.Ceil(s.HoursPlan*60)), 1)
+	total := max(int(math.Ceil(s.Hours*60)), 1) // what is still open, so a reopened step starts a fresh count
 	per := max(minutesPerDay, 1)
 	m := Mission{
 		Skill: s.Skill, Name: s.Name, Minutes: per,

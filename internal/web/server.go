@@ -481,8 +481,8 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request) error {
 		}
 		return "Proposal from the " + p.Source + " applied: " + p.Reason, nil
 	})
-	if err == nil && stale != nil {
-		err = fmt.Errorf("%w: the plan changed since this was proposed, so it no longer applies (%v)", learner.ErrInvalid, stale)
+	if err == nil {
+		err = stale
 	}
 	return s.back(w, r, pageOf(r), msg, err)
 }
@@ -554,14 +554,14 @@ func (s *Server) gradeQuiz(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 		reason := fmt.Sprintf("AI assessment %d/100 (provisional evidence, not proof)", score)
-		changes := []learner.Change{{Op: "skip_step", Skill: step.Name, Reason: reason}}
-		preview, err := st.Preview(s.Graph, changes, s.now())
+		p, err := st.Propose(s.Graph, "assessment", "Skip "+step.Name+" (assessed at "+step.Required.String()+" level): "+reason,
+			[]learner.Change{{Op: "skip_step", Skill: step.Name, Reason: reason}}, s.now())
 		if err != nil {
 			return err
 		}
 		st.AddRun(learner.AgentRun{
 			At: s.now(), Question: "Assessment of " + step.Name, Answer: feedback, Mode: "llm", Model: s.Agent.LLM.Model,
-		}, &learner.Proposal{At: s.now(), Source: "assessment", Reason: "Skip " + step.Name + ": " + reason, Changes: changes, Preview: preview})
+		}, p)
 		msg = fmt.Sprintf("Assessment: %d/100. That suggests you can skip this step — confirm the proposal below.", score)
 		return nil
 	})
