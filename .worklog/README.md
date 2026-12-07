@@ -38,8 +38,8 @@ The first command should list the commits for that decision. The second should s
 | Stack you built in | Go 1.27, standard library only (medium distance) |
 | Interface (API, CLI, UI, other) | Server-rendered web UI |
 | Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2) |
-| LLM used in the agent feature | Any OpenAI-compatible endpoint; developed against a local llama.cpp server |
-| Extensions built, if any | See README |
+| LLM used in the agent feature | Qwen3-4B (Q4_K_M) on a local llama.cpp server; any OpenAI-compatible endpoint works |
+| Extensions built, if any | Transfer credit, experience caps, daily missions, missed-day replanning, strategies, plan history, skill diagram, AI assessment, failure simulation (see README) |
 
 ## Decisions
 
@@ -88,8 +88,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the tool loop. The model gets four read tools and `propose_plan_revision`. A rejected revision goes back to the model as a tool result so it can correct itself. Valid ones wait for my confirmation. Every call is stored and shown. Provider failures are classified (timeout, 429, auth, 5xx, bad output), temporary ones retried with backoff, and the answer falls back to a planner-computed review that is labelled as fallback.
 - **Why:** one validation path for humans and the model, so the model cannot do anything I cannot. Failures are injected at the `http.RoundTripper`, so the demo and the tests exercise the real client code. Trade-off: a small local model needs several round trips, so answers take a while.
 - **Agent's role:** the agent designed the tool set and wrote the scripted fake LLM for tests. I picked a local llama.cpp server over a hosted key so judges can run it without an account.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `3a64d7a`, `309b1c2`
+- **Looking back:** same design. Having one validation path paid off the moment a real model proposed an invalid move: the planner refused it and the model explained why. I would add streaming and let the model see the outcome of earlier proposals.
 
 ### D5. Server-rendered pages and one JSON file per learner
 
@@ -112,8 +112,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** two guards in the agent loop, each allowed to fire once: an answer with no tool call behind it is sent back, and an answer that announces a change with no validated proposal is sent back. If the model still does not deliver, the answer gets a plain note that nothing was proposed. Guards show up in the visible tool evidence. An opt-in live test (`SKILLVECTOR_LIVE_LLM=... go test -run Live`) checks invariants against the real model.
 - **Why:** a prompt is a request; a check in code is a guarantee, and it holds for any model a judge plugs in. The model has no write access anyway, so the worst case was a misleading sentence, which is exactly what the guards remove. Trade-off: a guard costs one more model round trip, and the promise detector is a regular expression that can miss or over-match.
 - **Agent's role:** the agent wrote the live test, read the transcripts and proposed the guards; its first promise pattern over-matched "Let me know if you want to adjust" and was tightened after the second live run.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `48bc3e9`, `6a803d6`
+- **Looking back:** yes. The live run changed my mind about how much to trust a prompt. Next I would replace the regular expression with a structured final answer that has an explicit 'proposes change' field.
 
 ## Anything else
 
