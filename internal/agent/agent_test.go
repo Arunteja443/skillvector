@@ -128,7 +128,7 @@ func TestAskUsesToolsAndValidatesProposals(t *testing.T) {
 
 	run, prop := a.Ask(context.Background(), st, "Do I really need Linux and Git?", now)
 
-	if run.Mode != "llm" || run.Failure != "" || run.Answer != "Linux stays: Docker needs it. I proposed skipping Git." {
+	if run.Mode != "llm" || run.Failure != "" || run.Answer != "Linux stays: Docker needs it. I proposed skipping Git."+pending {
 		t.Fatalf("run = %+v", run)
 	}
 	var ok []bool
@@ -331,7 +331,7 @@ func TestGuards(t *testing.T) {
 			"Your next step is Golang.", false, 1},
 		{"unkept promise is sent back",
 			[]reply{{calls: [][2]string{read}}, {content: "I'll propose to skip Git."}, {calls: [][2]string{skipGit}}, {content: "Proposed: skip Git."}},
-			"Proposed: skip Git.", true, 1},
+			"Proposed: skip Git." + pending, true, 1},
 		{"promise still unkept is called out",
 			[]reply{{calls: [][2]string{read}}, {content: "I will skip Git for you."}, {content: "I will skip Git for you."}},
 			"I will skip Git for you." + noProposal, false, 1},
@@ -340,7 +340,7 @@ func TestGuards(t *testing.T) {
 			"Linux comes first. Let me adjust the plan." + noProposal, false, 0},
 		{"kept promise passes",
 			[]reply{{calls: [][2]string{read, skipGit}}, {content: "I have proposed skipping Git."}},
-			"I have proposed skipping Git.", true, 0},
+			"I have proposed skipping Git." + pending, true, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

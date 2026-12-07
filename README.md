@@ -31,8 +31,8 @@ Strategist page says so and answers in a labelled fallback mode.
 Point it at any OpenAI-compatible chat completions endpoint that supports tool calls:
 
     # local, no account: llama.cpp with a tool-calling model
-    llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M --jinja --port 11434 -c 8192 --reasoning off
-    go run .
+    llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M --jinja --port 11434 -c 8192 --reasoning off --alias Qwen3-4B
+    go run . -llm-model Qwen3-4B
 
     # or a hosted endpoint
     LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mini LLM_API_KEY=... go run .
@@ -42,8 +42,14 @@ Flags: `-addr`, `-data`, `-llm-url`, `-llm-model`, `-llm-timeout` (`go run . -h`
 
 ### Test it
 
-    go test ./...                # 60+ cases, no network, no LLM needed
+    go test ./...                # 80+ cases, no network, no LLM needed
+    go test -race ./...
     gofmt -l . && go vet ./...   # both print nothing
+
+Against a real model (opt-in; checks invariants, not wording). Last run against
+Qwen3-4B on llama.cpp: 4 of 4 passed.
+
+    SKILLVECTOR_LIVE_LLM=http://127.0.0.1:11434/v1 LLM_MODEL=Qwen3-4B go test ./internal/agent -run Live -v
 
 ## The five core capabilities
 
@@ -68,6 +74,9 @@ The model gets four read tools (`get_profile`, `get_gap_analysis`,
   goes back to the model as a tool result so it can correct itself or explain.
 - A valid proposal waits for the learner. Applying it re-validates against the
   current plan.
+- Two guards run in code, because a prompt is only a request: an answer with
+  no tool call behind it is sent back once, and so is an answer that announces
+  a change without a validated proposal. Guard hits are shown with the tool calls.
 - Provider failures are classified: timeout, rate limit, bad credentials,
   outage, unusable output. Temporary ones are retried with backoff, bounded.
   When the model still cannot answer, the learner gets a plan review **computed
@@ -129,3 +138,11 @@ bodies are limited to 64 KB. Do not expose it to a network as is.
 - Decision log: [`.worklog/README.md`](.worklog/README.md)
 - Agent configuration: [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md)
 - Stack tiers table from the starter kit: [`STACK_TIERS.md`](STACK_TIERS.md)
+- Three-minute demo script: [`DEMO.md`](DEMO.md)
+
+## Known limits
+
+- Step exercises and criteria come from level templates, so they read generic for some skills.
+- Completion is self-reported against criteria; the AI assessment is provisional evidence.
+- The promise guard is a regular expression and can miss or over-match.
+- A small local model gives short, sometimes clumsy answers; the guarantees come from the planner, not the model.

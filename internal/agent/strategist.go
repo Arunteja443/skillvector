@@ -45,6 +45,7 @@ You are talking to the learner: say "you", never "the learner". Reply in plain t
 const (
 	nudgeGround  = "You answered without looking at the plan. Call get_learning_path now, then answer the learner's message about their own plan."
 	nudgePropose = "You said a change should be made but did not call propose_plan_revision. Call it now with that change, then tell the learner what you proposed. If no change is needed, answer again without promising one."
+	pending      = " (Nothing has changed yet: the proposal below waits for your decision.)"
 	noProposal   = " (No change was actually proposed: the plan is unchanged and there is nothing to confirm.)"
 )
 
@@ -86,6 +87,9 @@ func (a *Strategist) Ask(ctx context.Context, st *learner.State, question string
 		return run, nil // a half-finished run's proposal is not trusted
 	}
 	run.Answer = answer
+	if s.proposal != nil { // models like to say "I've skipped it"; the record must not
+		run.Answer += pending
+	}
 	return run, s.proposal
 }
 
