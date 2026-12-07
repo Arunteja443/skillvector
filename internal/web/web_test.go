@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,7 +28,14 @@ type app struct {
 	faults *agent.Injector
 	dir    string
 	llm    *httptest.Server
-	script []string // assistant "message" JSON objects, served in order
+	mu     sync.Mutex
+	script []string // assistant "message" JSON objects, served in order; guarded by mu
+}
+
+func (a *app) say(messages ...string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.script = messages
 }
 
 func newApp(t *testing.T) *app {
@@ -38,6 +46,8 @@ func newApp(t *testing.T) *app {
 			fmt.Fprint(w, `{"data":[]}`)
 			return
 		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
 		if len(a.script) == 0 {
 			http.Error(w, "no script", http.StatusInternalServerError)
 			return
@@ -198,11 +208,11 @@ func TestAgentProposalFlow(t *testing.T) {
 	a := newApp(t)
 	base := a.demo()
 	args, _ := json.Marshal(`{"reason":"You use Git daily","changes":[{"op":"skip_step","skill":"Git","reason":"daily use for 8 years"}]}`)
-	a.script = []string{
+	a.say(
 		`{"role":"assistant","content":"","tool_calls":[{"id":"1","type":"function","function":{"name":"get_learning_path","arguments":"{}"}}]}`,
-		`{"role":"assistant","content":"","tool_calls":[{"id":"2","type":"function","function":{"name":"propose_plan_revision","arguments":` + string(args) + `}}]}`,
+		`{"role":"assistant","content":"","tool_calls":[{"id":"2","type":"function","function":{"name":"propose_plan_revision","arguments":`+string(args)+`}}]}`,
 		`{"role":"assistant","content":"Git can go: you use it daily. Confirm the proposal to skip it."}`,
-	}
+	)
 	page := a.post(base+"/agent", "question", "I already know Git")
 	has(t, page, "LLM · fake", "Git can go", "get_learning_path", "propose_plan_revision", "Skip Git (daily use for 8 years)", "waiting for you")
 	if strings.Contains(a.get(base+"/path"), `status skipped">Skipped`) {
@@ -230,7 +240,7 @@ func TestDegradesAndRecovers(t *testing.T) {
 	has(t, a.post(base+"/status", "skill", a.skillID("Git"), "status", "completed"), "Git: Completed.")
 
 	a.post("/dev/fault", "fault", "", "back", base+"/agent")
-	a.script = []string{`{"role":"assistant","content":"Back."}`}
+	a.say(`{"role":"assistant","content":"Back."}`)
 	has(t, a.post(base+"/agent", "question", "Still there?"), "LLM · fake", "Back.")
 }
 
@@ -239,7 +249,7 @@ func TestAssessmentCreatesProposal(t *testing.T) {
 	base := a.demo()
 	quiz, _ := json.Marshal(`{"questions":["Q one?","Q two?","Q three?"]}`)
 	grade, _ := json.Marshal(`{"score":85,"feedback":"Solid on branching."}`)
-	a.script = []string{`{"role":"assistant","content":` + string(quiz) + `}`, `{"role":"assistant","content":` + string(grade) + `}`}
+	a.say(`{"role":"assistant","content":`+string(quiz)+`}`, `{"role":"assistant","content":`+string(grade)+`}`)
 	git := a.skillID("Git")
 	has(t, a.post(base+"/assess", "skill", git), "Three questions are waiting", "Q two?")
 	page := a.post(base+"/assess/grade", "skill", git, "answer", "a", "answer", "b", "answer", "c")

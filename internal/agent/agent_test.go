@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -25,8 +26,15 @@ var now = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 // reply; a reply is either a status code or an assistant message.
 type fakeLLM struct {
 	*httptest.Server
-	hits     atomic.Int32
-	requests []string // raw bodies, for asserting what the model was sent
+	hits atomic.Int32
+	mu   sync.Mutex
+	seen []string // raw request bodies, for asserting what the model was sent
+}
+
+func (f *fakeLLM) request(n int) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.seen[n]
 }
 
 type reply struct {
@@ -43,7 +51,9 @@ func newFake(t *testing.T, script ...reply) *fakeLLM {
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := int(f.hits.Add(1)) - 1
 		body, _ := io.ReadAll(r.Body)
-		f.requests = append(f.requests, string(body))
+		f.mu.Lock() // a timed-out request can still be running when its retry arrives
+		f.seen = append(f.seen, string(body))
+		f.mu.Unlock()
 		if n >= len(script) {
 			t.Errorf("unexpected request %d", n+1)
 			http.Error(w, "script exhausted", http.StatusInternalServerError)
@@ -131,7 +141,7 @@ func TestAskUsesToolsAndValidatesProposals(t *testing.T) {
 	if !strings.Contains(run.Calls[2].Result, "prerequisite of Docker") {
 		t.Errorf("rejection did not explain itself: %q", run.Calls[2].Result)
 	}
-	if !strings.Contains(f.requests[2], "prerequisite of Docker") {
+	if !strings.Contains(f.request(2), "prerequisite of Docker") {
 		t.Error("the rejection was not sent back to the model")
 	}
 	if prop == nil || len(prop.Changes) != 1 || prop.Changes[0].Op != "skip_step" || len(prop.Preview) == 0 {
@@ -272,7 +282,7 @@ func TestAssessmentRepliesAreValidated(t *testing.T) {
 				t.Errorf("err = %v; want ErrAssessment", err)
 			}
 		}
-		if !strings.Contains(f.requests[0], "json_schema") {
+		if !strings.Contains(f.request(0), "json_schema") {
 			t.Error("quiz request did not ask for structured output")
 		}
 	})
