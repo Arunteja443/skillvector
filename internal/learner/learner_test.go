@@ -172,6 +172,7 @@ func TestApplyValidatesAgainstPlanner(t *testing.T) {
 		{"move within rules", []Change{{Op: "move_before", Skill: "Git", Before: "Golang"}}, ""},
 		{"move before own prerequisite", []Change{{Op: "move_before", Skill: "Docker", Before: "Linux"}}, "cannot move Docker before Linux"},
 		{"bad level", []Change{{Op: "set_level", Skill: "Git", Level: 7}}, "level"},
+		{"level left out", []Change{{Op: "set_level", Skill: "Git"}}, "needs a level from 1"},
 		{"bad minutes", []Change{{Op: "set_minutes", Minutes: 0}}, "minutes"},
 		{"bad strategy", []Change{{Op: "set_strategy", Strategy: "yolo"}}, "strategy"},
 		{"empty", nil, "no changes"},
@@ -225,7 +226,7 @@ func TestPaceChangeIsRecordedWithDates(t *testing.T) {
 func TestMissedSessionsMoveTheFinishDate(t *testing.T) {
 	f := newFixture(t, "go-backend")
 	v := f.view(day0)
-	if err := f.s.LogSession(v, 20, day0); err != nil {
+	if err := f.s.LogSession(v, v.Next.Skill, 20, day0); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.view(day0.AddDate(0, 0, 1)).MissedDays; got != 0 {
@@ -352,7 +353,7 @@ func TestReopenedStepDoesNotReuseOldMinutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 11 { // 220 minutes on a 3.6 h step
-		if err := f.s.LogSession(f.view(day0), 20, day0); err != nil {
+		if err := f.s.LogSession(f.view(day0), f.id("Git"), 20, day0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -369,5 +370,57 @@ func TestReopenedStepDoesNotReuseOldMinutes(t *testing.T) {
 	}
 	if m := f.view(day0).Mission; m == nil || m.Skill != f.id("Git") || m.Session != 1 {
 		t.Errorf("mission after reopening = %+v; want session 1 on Git", m)
+	}
+}
+
+// Linux looks free to remove while the learner claims it. If that claim is
+// later withdrawn, a removal would keep hiding what Docker needs.
+func TestCannotRemoveAPrerequisiteEvenWhileItIsMet(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	if err := f.s.SetClaim(f.id("Linux"), skills.Working, 3); err != nil {
+		t.Fatal(err)
+	}
+	err := f.s.Apply(f.g, []Change{{Op: "remove_skill", Skill: "Linux"}}, day0)
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "prerequisite of Docker") {
+		t.Fatalf("err = %v; want a refusal naming Docker", err)
+	}
+	if err := f.s.SetClaim(f.id("Linux"), skills.None, 0); err != nil {
+		t.Fatal(err)
+	}
+	if docker, _ := f.view(day0).Step(f.id("Docker")); !docker.Locked() {
+		t.Error("with the Linux claim withdrawn, Docker should wait for Linux again")
+	}
+}
+
+func TestSessionForAStepThatIsNoLongerNextIsRefused(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	stale := f.view(day0).Next.Skill // the page the learner still has open
+	f.complete(f.g.Name(stale))
+	err := f.s.LogSession(f.view(day0), stale, 20, day0)
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "moved on") {
+		t.Errorf("err = %v; want a refusal", err)
+	}
+	for id, p := range f.s.Progress {
+		if p.Minutes != 0 {
+			t.Errorf("%d minutes were booked on %s", p.Minutes, f.g.Name(id))
+		}
+	}
+}
+
+func TestHistoryRecordsGoalStrategyAndDeadline(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	last := func() string { return strings.Join(f.s.Versions[len(f.s.Versions)-1].Changes, " ") }
+
+	f.s.Deadline = "2027-03-01"
+	if !f.s.Record(f.view(day0), "deadline", false, day0) || !strings.Contains(last(), "Target date: none -> 2027-03-01.") {
+		t.Errorf("deadline change: %q", last())
+	}
+	f.s.Goal.Name = "Go platform team" // same targets, different goal
+	if !f.s.Record(f.view(day0), "rename", false, day0) || !strings.Contains(last(), "Goal: Go Backend Engineer -> Go platform team.") {
+		t.Errorf("goal change: %q", last())
+	}
+	f.s.Strategy = plan.Deep
+	if !f.s.Record(f.view(day0), "strategy", false, day0) || !strings.Contains(last(), "Strategy: balanced -> deep.") {
+		t.Errorf("strategy change: %q", last())
 	}
 }

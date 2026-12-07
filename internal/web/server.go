@@ -111,8 +111,19 @@ func (s *Server) secure(next http.Handler) http.Handler {
 // shown without detail.
 func (s *Server) handle(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		err := h(w, r)
 		var tooBig *http.MaxBytesError
+		if r.Method == http.MethodPost {
+			// Parse here, once, and refuse on error. FormValue would swallow
+			// the error and let a handler act on whatever did parse.
+			if err := r.ParseForm(); errors.As(err, &tooBig) {
+				http.Error(w, "Request too large. Nothing was changed.", http.StatusRequestEntityTooLarge)
+				return
+			} else if err != nil {
+				http.Error(w, "Malformed form. Nothing was changed.", http.StatusBadRequest)
+				return
+			}
+		}
+		err := h(w, r)
 		switch {
 		case err == nil:
 		case errors.Is(err, store.ErrNotFound):
@@ -309,7 +320,7 @@ func (s *Server) deleteLearner(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) saveBasics(w http.ResponseWriter, r *http.Request) error {
 	minutes, _ := strconv.Atoi(r.FormValue("minutes"))
 	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
-		return "Pace changed on the profile", st.SetBasics(r.FormValue("name"), r.FormValue("role"), r.FormValue("style"), minutes, r.FormValue("deadline"), v.Today)
+		return "Profile changed", st.SetBasics(r.FormValue("name"), r.FormValue("role"), r.FormValue("style"), minutes, r.FormValue("deadline"), v.Today)
 	})
 	return s.back(w, r, "profile", "Profile saved.", err)
 }
@@ -415,8 +426,9 @@ func (s *Server) setStatus(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) logSession(w http.ResponseWriter, r *http.Request) error {
 	minutes, _ := strconv.Atoi(r.FormValue("minutes"))
+	skill, _ := strconv.Atoi(r.FormValue("skill"))
 	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
-		return "Session logged", st.LogSession(v, minutes, s.now())
+		return "Session logged", st.LogSession(v, skills.ID(skill), minutes, s.now())
 	})
 	return s.back(w, r, "", fmt.Sprintf("Logged %d minutes. See you tomorrow.", minutes), err)
 }
@@ -505,6 +517,9 @@ func (s *Server) startQuiz(w http.ResponseWriter, r *http.Request) error {
 	if step.Credit != nil {
 		background += ", knows " + v.Graph.Name(step.Credit.From)
 	}
+	if st.Style != "" {
+		background += ", learns best " + st.Style
+	}
 	questions, err := s.Agent.Quiz(r.Context(), step.Name, step.Required, background)
 	if err != nil {
 		s.Log.Warn("assessment unavailable", "reason", agent.Describe(err))
@@ -515,7 +530,7 @@ func (s *Server) startQuiz(w http.ResponseWriter, r *http.Request) error {
 		if st.Assessments == nil {
 			st.Assessments = make(map[skills.ID]learner.Assessment)
 		}
-		st.Assessments[step.Skill] = learner.Assessment{At: s.now(), Questions: questions}
+		st.Assessments[step.Skill] = learner.Assessment{ID: store.NewID(), At: s.now(), Level: step.Required, Questions: questions}
 		return nil
 	})
 	return s.back(w, r, "path", "Three questions are waiting on the "+step.Name+" step.", err)
@@ -523,24 +538,18 @@ func (s *Server) startQuiz(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) gradeQuiz(w http.ResponseWriter, r *http.Request) error {
 	id, _ := strconv.Atoi(r.FormValue("skill"))
-	if err := r.ParseForm(); err != nil {
-		return err
-	}
-	answers := r.Form["answer"]
+	skill := skills.ID(id)
+	answers := r.PostForm["answer"]
 	st, err := s.Store.Get(r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	v, err := learner.Build(s.Graph, st, s.now())
-	if err != nil {
-		return err
-	}
-	step, ok := v.Step(skills.ID(id))
-	quiz, has := st.Assessments[skills.ID(id)]
-	if !ok || !has || quiz.Graded || len(answers) != len(quiz.Questions) {
+	quiz, ok := st.Assessments[skill]
+	if !ok || quiz.Graded || len(answers) != len(quiz.Questions) {
 		return s.back(w, r, "path", "", fmt.Errorf("%w: there is no open assessment for that step", learner.ErrInvalid))
 	}
-	score, feedback, err := s.Agent.Grade(r.Context(), step.Name, step.Required, quiz.Questions, answers)
+	name := s.Graph.WithCustom(st.Custom).Name(skill)
+	score, feedback, err := s.Agent.Grade(r.Context(), name, quiz.Level, quiz.Questions, answers)
 	if err != nil {
 		s.Log.Warn("grading unavailable", "reason", agent.Describe(err))
 		return s.back(w, r, "path", "", fmt.Errorf("%w: grading is unavailable right now (%s). Your questions are kept; try again later",
@@ -548,13 +557,28 @@ func (s *Server) gradeQuiz(w http.ResponseWriter, r *http.Request) error {
 	}
 	msg := fmt.Sprintf("Assessment: %d/100. Below the pass mark of %d, so the step stays.", score, agent.PassMark)
 	err = s.Store.Update(st.ID, func(st *learner.State) error {
-		quiz.Answers, quiz.Score, quiz.Feedback, quiz.Graded = answers, score, feedback, true
-		st.Assessments[step.Skill] = quiz
+		// The model ran outside the lock, so the world may have moved. The
+		// result is only written to the very quiz that was graded, once.
+		cur, ok := st.Assessments[skill]
+		if !ok || cur.Graded || cur.ID != quiz.ID {
+			return fmt.Errorf("%w: this assessment was replaced or already graded while the answers were being checked; nothing changed", learner.ErrInvalid)
+		}
+		cur.Answers, cur.Score, cur.Feedback, cur.Graded = answers, score, feedback, true
+		st.Assessments[skill] = cur
 		if score < agent.PassMark {
 			return nil
 		}
-		reason := fmt.Sprintf("AI assessment %d/100 (provisional evidence, not proof)", score)
-		p, err := st.Propose(s.Graph, "assessment", "Skip "+step.Name+" (assessed at "+step.Required.String()+" level): "+reason,
+		v, err := learner.Build(s.Graph, st, s.now())
+		if err != nil {
+			return err
+		}
+		step, ok := v.Step(skill)
+		if !ok || !step.Open() || step.Required != cur.Level {
+			msg = fmt.Sprintf("Assessment: %d/100 at %s level, but the plan changed while you were answering, so no skip is proposed. Take it again for the current plan.", score, cur.Level)
+			return nil
+		}
+		reason := fmt.Sprintf("AI assessment %d/100 at %s level (provisional evidence, not proof)", score, cur.Level)
+		p, err := st.Propose(s.Graph, "assessment", "Skip "+step.Name+": "+reason,
 			[]learner.Change{{Op: "skip_step", Skill: step.Name, Reason: reason}}, s.now())
 		if err != nil {
 			return err

@@ -49,7 +49,6 @@ type Input struct {
 	Added    []skills.ID                // skills the learner added to the analysis
 	Removed  []skills.ID                // skills the learner removed from the analysis
 	Achieved map[skills.ID]skills.Level // levels reached by completing steps
-	Prefer   []skills.ID                // preferred order; honoured where prerequisites allow
 	Strategy Strategy
 }
 
@@ -196,7 +195,6 @@ func Analyse(g *skills.Graph, in Input) (Analysis, error) {
 		level skills.Level
 		kind  Kind
 		why   string
-		order int
 	}
 	needs := make(map[skills.ID]*need)
 	var order []skills.ID
@@ -207,7 +205,7 @@ func Analyse(g *skills.Graph, in Input) (Analysis, error) {
 		}
 		n, seen := needs[id]
 		if !seen {
-			n = &need{kind: kind, why: why, order: len(order)}
+			n = &need{kind: kind, why: why}
 			needs[id] = n
 			order = append(order, id)
 		}

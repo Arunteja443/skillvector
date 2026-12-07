@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -163,7 +164,7 @@ type session struct {
 	st       *learner.State
 	now      time.Time
 	calls    []learner.ToolCall
-	tools    int // real tool calls made; guard records in calls do not count
+	tools    int // calls the planner actually answered; unknown tools, bad arguments and guard records do not count
 	proposal *learner.Proposal
 	rejected bool // the planner turned down a revision in this run
 }
@@ -172,7 +173,6 @@ type session struct {
 // arguments, a revision the planner rejects — is returned to the model as
 // text so it can correct itself, and recorded as evidence for the learner.
 func (s *session) call(name, args string) (result string, ok bool) {
-	s.tools++
 	v, err := learner.Build(s.g, s.st, s.now)
 	if err != nil {
 		return "error: the plan cannot be computed: " + err.Error(), false
@@ -182,10 +182,13 @@ func (s *session) call(name, args string) (result string, ok bool) {
 	}
 	switch name {
 	case "get_profile":
+		s.tools++
 		return profileText(v), true
 	case "get_gap_analysis":
+		s.tools++
 		return gapsText(v), true
 	case "get_learning_path":
+		s.tools++
 		return pathText(v, s.g), true
 	case "inspect_skill":
 		var in struct {
@@ -198,6 +201,7 @@ func (s *session) call(name, args string) (result string, ok bool) {
 		if !found {
 			return fmt.Sprintf("error: unknown skill %q; use a name from get_gap_analysis", in.Skill), false
 		}
+		s.tools++
 		return skillText(v, id), true
 	case "propose_plan_revision":
 		var in struct {
@@ -210,6 +214,7 @@ func (s *session) call(name, args string) (result string, ok bool) {
 		if strings.TrimSpace(in.Reason) == "" {
 			return "REJECTED: reason is required", false
 		}
+		s.tools++ // accepted or refused, the reply is the planner's verdict on the real plan
 		p, err := s.st.Propose(s.g, "strategist", truncate(in.Reason, 300), in.Changes, s.now)
 		if err != nil {
 			s.rejected = true
@@ -228,7 +233,7 @@ func strict(data string, v any) error {
 	if err := dec.Decode(v); err != nil {
 		return err
 	}
-	if dec.More() {
+	if err := dec.Decode(new(json.RawMessage)); err != io.EOF {
 		return errors.New("unexpected data after the JSON value")
 	}
 	return nil
@@ -238,6 +243,9 @@ func profileText(v *learner.View) string {
 	var b bytes.Buffer
 	s := v.State
 	fmt.Fprintf(&b, "Role: %s. Goal (%s): %s. Pace: %d min/day. Strategy: %s.", s.Role, s.Goal.Kind, s.Goal.Name, s.MinutesPerDay, s.Strategy)
+	if s.Style != "" {
+		fmt.Fprintf(&b, " Learns best: %s.", s.Style)
+	}
 	if s.Deadline != "" {
 		fmt.Fprintf(&b, " Target date: %s.", s.Deadline)
 	}

@@ -51,7 +51,7 @@
   <p class="muted">Session {{.Session}} of about {{.Sessions}} for this step.</p>
   <div class="row">
     <form method="post" action="/l/{{$.L.ID}}/session" class="inline">
-      <input type="hidden" name="minutes" value="{{.Minutes}}">
+      <input type="hidden" name="skill" value="{{num .Skill}}"><input type="hidden" name="minutes" value="{{.Minutes}}">
       <button class="primary">Done — log {{.Minutes}} minutes</button>
     </form>
     <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">Open the step</a>
@@ -72,6 +72,7 @@
     <form method="post" action="/l/{{.L.ID}}/change" class="inline">
       <input type="hidden" name="op" value="set_minutes">
       <select name="minutes" aria-label="Minutes per day">
+        {{$m := .L.MinutesPerDay}}{{if and (ne $m 10) (ne $m 20) (ne $m 30) (ne $m 60)}}<option value="{{$m}}" selected>{{$m}} minutes</option>{{end}}
         <option value="10" {{if eq .L.MinutesPerDay 10}}selected{{end}}>10 minutes</option>
         <option value="20" {{if eq .L.MinutesPerDay 20}}selected{{end}}>20 minutes</option>
         <option value="30" {{if eq .L.MinutesPerDay 30}}selected{{end}}>30 minutes</option>

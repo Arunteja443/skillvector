@@ -1,6 +1,6 @@
 {{define "content"}}
 <h1>Plan history</h1>
-<p>The plan is recalculated whenever your skills, goal, pace or scope change. Each recalculation that changes it is recorded here with the reason. Progress is stored per skill, so it carries across every version.</p>
+<p>The plan is recalculated whenever your skills, goal, pace or scope change. Each recalculation that changes it is recorded here with the reason. Progress is stored per skill, so it carries across every version. Completing a step or logging a session is progress, not a plan change, so it shows on the Path page and not here.</p>
 {{range reverse .L.Versions}}
 <article class="card version">
   <p class="eyebrow">v{{.N}} · {{stamp .At}}</p>

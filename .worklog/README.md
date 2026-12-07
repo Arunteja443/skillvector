@@ -37,7 +37,7 @@ The first command should list the commits for that decision. The second should s
 |---|---|
 | Stack you built in | Go 1.27, standard library only (medium distance) |
 | Interface (API, CLI, UI, other) | Server-rendered web UI |
-| Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2) |
+| Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2); Codex (gpt-6.1-sol) as independent reviewer |
 | LLM used in the agent feature | Qwen3-4B (Q4_K_M) on a local llama.cpp server; any OpenAI-compatible endpoint works |
 | Extensions built, if any | Transfer credit, experience caps, daily missions, missed-day replanning, strategies, plan history, skill diagram, AI assessment, failure simulation (see README) |
 
@@ -64,7 +64,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** recompute. `plan` is pure (no I/O, clock or LLM); `learner` stores facts and records a version whenever the recomputed plan differs.
 - **Why:** progress keyed by stable skill ID is kept automatically when anything changes, and there is no stored plan to get out of sync. The LLM can be absent and nothing breaks. Trade-off: step text comes from templates, so it is generic without the agent.
 - **Agent's role:** the agent wrote the planner and the tests. My brief set the rule that the LLM never writes skills, prerequisites or progress directly.
-- **Commits:** `bcdf829`
+- **Commits:** `bcdf829`; also `309b1c2`, which added the catch-up pace to the planner but was tagged D4 and D5 only (history is left as it is)
 - **Looking back:** same choice. Recomputing made goal changes, strategy changes and missed days almost free to add, and the tests need no mocks. With more time the step text would come from curated content per skill instead of level templates.
 
 ### D3. Supplemental relationships live in their own labelled file

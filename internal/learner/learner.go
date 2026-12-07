@@ -5,6 +5,7 @@
 package learner
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -106,7 +107,7 @@ func (s *State) progress(id skills.ID) *Progress {
 func (s *State) input() plan.Input {
 	in := plan.Input{
 		Claims: s.Claims, Targets: s.Goal.Targets, Added: s.Added, Removed: s.Removed,
-		Prefer: s.Prefer, Strategy: s.Strategy, Achieved: make(map[skills.ID]skills.Level),
+		Strategy: s.Strategy, Achieved: make(map[skills.ID]skills.Level),
 	}
 	for id, p := range s.Progress {
 		if p.Achieved > skills.None {
@@ -441,10 +442,15 @@ func (s *State) SetStatus(v *View, id skills.ID, status StepStatus, reason strin
 	return nil
 }
 
-// LogSession records a finished learning session on the next step.
-func (s *State) LogSession(v *View, minutes int, now time.Time) error {
+// LogSession records a finished learning session on a step. The step must be
+// the current next step: a form opened before the plan moved on would
+// otherwise book its minutes against a different skill.
+func (s *State) LogSession(v *View, skill skills.ID, minutes int, now time.Time) error {
 	if v.Next == nil {
 		return invalid("there is no open step to work on")
+	}
+	if v.Next.Skill != skill {
+		return invalid("your plan moved on since this page was loaded: the next step is now %s. Nothing was logged", v.Next.Name)
 	}
 	if minutes < 1 || minutes > 600 {
 		return invalid("session length must be between 1 and 600 minutes")
@@ -557,12 +563,13 @@ func (s *State) apply(v *View, ch Change, now time.Time) error {
 		if !inAnalysis(id) {
 			return invalid("%s is not part of the analysis", v.Graph.Name(id))
 		}
+		// Refused whether or not the learner covers the prerequisite today: a
+		// removal outlives the claim that made it look harmless, and would
+		// then hide the requirement for good.
 		for _, st := range v.Steps {
 			if st.Open() && slices.ContainsFunc(st.Prereqs, func(p skills.Prereq) bool { return p.ID == id }) {
-				if own, ok := v.Step(id); ok && own.Open() {
-					return invalid("%s is a prerequisite of %s, which is still in the plan; remove %s first, or skip %s with a reason",
-						v.Graph.Name(id), st.Name, st.Name, v.Graph.Name(id))
-				}
+				return invalid("%s is a prerequisite of %s, which is still in the plan; remove %s first, or skip the %s step with a reason",
+					v.Graph.Name(id), st.Name, st.Name, v.Graph.Name(id))
 			}
 		}
 		s.Added = slices.DeleteFunc(s.Added, func(x skills.ID) bool { return x == id })
@@ -579,6 +586,9 @@ func (s *State) apply(v *View, ch Change, now time.Time) error {
 		id, err := resolve(ch.Skill)
 		if err != nil {
 			return err
+		}
+		if ch.Level < int(skills.Aware) {
+			return invalid("set_level needs a level from 1 (Aware) to 4 (Expert)")
 		}
 		years := ch.Years
 		if i := slices.IndexFunc(s.Claims, func(c plan.Claim) bool { return c.Skill == id }); i >= 0 && years == 0 {
@@ -632,14 +642,17 @@ func (s *State) apply(v *View, ch Change, now time.Time) error {
 
 // Version is a recorded snapshot of the plan and what changed to produce it.
 type Version struct {
-	N       int       `json:"n"`
-	At      time.Time `json:"at"`
-	Cause   string    `json:"cause"`
-	Steps   []VStep   `json:"steps"`
-	Pace    int       `json:"pace"`
-	Hours   float64   `json:"hours"`
-	Finish  string    `json:"finish"`
-	Changes []string  `json:"changes"`
+	N        int           `json:"n"`
+	At       time.Time     `json:"at"`
+	Cause    string        `json:"cause"`
+	Steps    []VStep       `json:"steps"`
+	Pace     int           `json:"pace"`
+	Goal     string        `json:"goal"`
+	Strategy plan.Strategy `json:"strategy"`
+	Deadline string        `json:"deadline,omitempty"`
+	Hours    float64       `json:"hours"`
+	Finish   string        `json:"finish"`
+	Changes  []string      `json:"changes"`
 }
 
 // VStep is one step of a recorded plan version.
@@ -688,6 +701,7 @@ func (s *State) Record(v *View, cause string, force bool, now time.Time) bool {
 func snapshot(v *View, now time.Time) Version {
 	ver := Version{
 		At: now, Pace: v.State.MinutesPerDay,
+		Goal: v.State.Goal.Name, Strategy: v.State.Strategy, Deadline: v.State.Deadline,
 		Hours: v.HoursLeft, Finish: v.Schedule.Finish.Format(DateLayout),
 	}
 	for _, st := range v.Steps {
@@ -742,6 +756,15 @@ func diff(prev, next Version) []string {
 			names[i] = st.Name
 		}
 		out = append(out, "New order: "+strings.Join(names, " -> ")+".")
+	}
+	if prev.Goal != next.Goal {
+		out = append(out, fmt.Sprintf("Goal: %s -> %s.", prev.Goal, next.Goal))
+	}
+	if prev.Strategy != next.Strategy {
+		out = append(out, fmt.Sprintf("Strategy: %s -> %s.", prev.Strategy, next.Strategy))
+	}
+	if prev.Deadline != next.Deadline {
+		out = append(out, fmt.Sprintf("Target date: %s -> %s.", cmp.Or(prev.Deadline, "none"), cmp.Or(next.Deadline, "none")))
 	}
 	if prev.Pace != next.Pace {
 		out = append(out, fmt.Sprintf("Pace %d -> %d min/day; projected finish %s -> %s.", prev.Pace, next.Pace, prev.Finish, next.Finish))
@@ -808,12 +831,14 @@ type AgentRun struct {
 
 // Assessment is an AI-generated check of one skill and its provisional result.
 type Assessment struct {
-	At        time.Time `json:"at"`
-	Questions []string  `json:"questions"`
-	Answers   []string  `json:"answers,omitempty"`
-	Score     int       `json:"score,omitempty"` // 0..100, set once graded
-	Feedback  string    `json:"feedback,omitempty"`
-	Graded    bool      `json:"graded,omitempty"`
+	ID        string       `json:"id"` // random; a result is only written back to the quiz it was computed for
+	At        time.Time    `json:"at"`
+	Level     skills.Level `json:"level"` // the level the questions were written for
+	Questions []string     `json:"questions"`
+	Answers   []string     `json:"answers,omitempty"`
+	Score     int          `json:"score,omitempty"` // 0..100, set once graded
+	Feedback  string       `json:"feedback,omitempty"`
+	Graded    bool         `json:"graded,omitempty"`
 }
 
 const maxRuns = 20

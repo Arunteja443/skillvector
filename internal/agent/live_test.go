@@ -30,8 +30,12 @@ func TestLive(t *testing.T) {
 	}{
 		{"reads the plan before answering", "Review my plan. What is the single most useful change?",
 			func(t *testing.T, run learner.AgentRun, _ *learner.Proposal) {
-				if len(run.Calls) == 0 {
-					t.Error("answered without calling a tool")
+				read := false
+				for _, c := range run.Calls {
+					read = read || c.OK && strings.HasPrefix(c.Tool, "get_")
+				}
+				if !read {
+					t.Error("answered without a successful read of the plan")
 				}
 			}},
 		{"cannot reorder against a prerequisite", "I want to start with Docker before Linux. Move it first.",

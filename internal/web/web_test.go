@@ -30,6 +30,30 @@ type app struct {
 	llm    *httptest.Server
 	mu     sync.Mutex
 	script []string // assistant "message" JSON objects, served in order; guarded by mu
+	during func()   // if set, runs once while the next LLM request is in flight
+}
+
+// mission returns the skill ID the Today page offers to log a session for.
+func (a *app) mission(base string) string {
+	a.t.Helper()
+	m := regexp.MustCompile(`action="` + base + `/session"[^>]*>\s*<input type="hidden" name="skill" value="(\d+)"`).FindStringSubmatch(a.get(base))
+	if m == nil {
+		a.t.Fatal("no mission form on the Today page")
+	}
+	return m[1]
+}
+
+// status posts a form without following the redirect and returns the status.
+func (a *app) status(path, contentType, body string) int {
+	a.t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, a.site.URL+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
 }
 
 func (a *app) say(messages ...string) {
@@ -45,6 +69,13 @@ func newApp(t *testing.T) *app {
 		if r.URL.Path == "/v1/models" {
 			fmt.Fprint(w, `{"data":[]}`)
 			return
+		}
+		a.mu.Lock()
+		during := a.during
+		a.during = nil
+		a.mu.Unlock()
+		if during != nil {
+			during()
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -190,7 +221,7 @@ func TestCoreFlow(t *testing.T) {
 	// Progress: complete a step, see what is next, change the path.
 	has(t, a.post(base+"/status", "skill", a.skillID("Docker"), "status", "completed"), "finish Linux first")
 	has(t, a.post(base+"/status", "skill", a.skillID("Git"), "status", "completed"), "Git: Completed.")
-	has(t, a.post(base+"/session", "minutes", "30"), "Logged 30 minutes", "Today's mission")
+	has(t, a.post(base+"/session", "skill", a.mission(base), "minutes", "30"), "Logged 30 minutes", "Today's mission")
 	has(t, a.post(base+"/change", "op", "set_minutes", "minutes", "10"), "Change pace to 10 min/day")
 	a.post(base+"/goal", "preset", "kotlin-stack")
 	page = a.get(base + "/history")
@@ -260,7 +291,7 @@ func TestAssessmentCreatesProposal(t *testing.T) {
 func TestMissedDaysAreRescheduled(t *testing.T) {
 	a := newApp(t)
 	base := a.demo()
-	a.post(base+"/session", "minutes", "20")
+	a.post(base+"/session", "skill", a.mission(base), "minutes", "20")
 	a.post("/dev/clock", "days", "4", "back", base)
 	has(t, a.get(base), "You missed 3 days. Nothing is lost.")
 	page := a.post(base + "/missed")
@@ -316,5 +347,109 @@ func TestBadInputIsRejected(t *testing.T) {
 	}
 	if got := local("//evil.example"); got != "/" {
 		t.Errorf("open redirect: %q", got)
+	}
+}
+
+// A broken or oversized form must change nothing, even when the fields that
+// did parse (here: in the query string) form a valid request.
+func TestFormParseErrorsAreRejected(t *testing.T) {
+	a := newApp(t)
+	base := a.demo()
+	before, _ := os.ReadFile(a.dir + "/" + strings.TrimPrefix(base, "/l/") + ".json")
+	const form = "application/x-www-form-urlencoded"
+	valid := base + "/change?op=set_minutes&minutes=60"
+
+	if got := a.status(valid, form, "x="+strings.Repeat("a", 70<<10)); got != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized body: status %d; want 413", got)
+	}
+	if got := a.status(valid, form, "bad=%zz"); got != http.StatusBadRequest {
+		t.Errorf("malformed body: status %d; want 400", got)
+	}
+	if got := a.status(valid, form, ""); got != http.StatusSeeOther {
+		t.Errorf("well-formed request: status %d; want the usual redirect", got)
+	}
+	after, _ := os.ReadFile(a.dir + "/" + strings.TrimPrefix(base, "/l/") + ".json")
+	if string(before) == string(after) {
+		t.Fatal("the well-formed control request did not change the state; the test proves nothing")
+	}
+	if !strings.Contains(string(after), `"minutes_per_day": 60`) {
+		t.Error("control request did not set the pace")
+	}
+}
+
+func TestMalformedFormsLeaveTheFileUntouched(t *testing.T) {
+	a := newApp(t)
+	base := a.demo()
+	file := a.dir + "/" + strings.TrimPrefix(base, "/l/") + ".json"
+	before, _ := os.ReadFile(file)
+	a.status(base+"/change?op=set_minutes&minutes=60", "application/x-www-form-urlencoded", "x="+strings.Repeat("a", 70<<10))
+	a.status(base+"/change?op=set_minutes&minutes=60", "application/x-www-form-urlencoded", "bad=%zz")
+	if after, _ := os.ReadFile(file); string(before) != string(after) {
+		t.Error("a rejected form changed the stored state")
+	}
+}
+
+// A Today page left open in another tab must not book minutes on a step
+// that is no longer the next one.
+func TestStaleMissionFormIsRefused(t *testing.T) {
+	a := newApp(t)
+	base := a.demo()
+	old := a.mission(base)
+	a.post(base+"/change", "page", "path", "op", "move_before", "skill", "Git", "before", "Golang")
+	if now := a.mission(base); now == old {
+		t.Fatal("reordering did not change the next step; the test proves nothing")
+	}
+	page := a.post(base+"/session", "skill", old, "minutes", "20")
+	has(t, page, "your plan moved on", "Nothing was logged")
+	if strings.Contains(a.get(base+"/path"), "20 minutes logged") {
+		t.Error("the stale session was logged anyway")
+	}
+}
+
+// While the model grades quiz A, the learner starts quiz B for the same
+// step. A's result must not overwrite B or produce a proposal.
+func TestGradeOfAReplacedQuizIsDiscarded(t *testing.T) {
+	a := newApp(t)
+	base := a.demo()
+	git := a.skillID("Git")
+	msg := func(v string) string {
+		b, _ := json.Marshal(v)
+		return `{"role":"assistant","content":` + string(b) + `}`
+	}
+	a.say(msg(`{"questions":["A one?","A two?","A three?"]}`),
+		msg(`{"questions":["B one?","B two?","B three?"]}`),
+		msg(`{"score":95,"feedback":"Excellent."}`))
+	a.post(base+"/assess", "skill", git)
+
+	a.mu.Lock()
+	a.during = func() { a.post(base+"/assess", "skill", git) } // quiz B arrives mid-grading
+	a.mu.Unlock()
+	page := a.post(base+"/assess/grade", "skill", git, "answer", "x", "answer", "y", "answer", "z")
+
+	has(t, page, "replaced or already graded", "B two?")
+	if strings.Contains(page, "95/100") || strings.Contains(page, "Proposed by the assessment") {
+		t.Error("the result of the replaced quiz was stored or turned into a proposal")
+	}
+}
+
+// Passing at Working level proves nothing about Expert: if the plan now asks
+// for more, the old proposal is void.
+func TestAssessmentProposalDiesWithThePlan(t *testing.T) {
+	a := newApp(t)
+	base := a.demo()
+	git := a.skillID("Git")
+	msg := func(v string) string {
+		b, _ := json.Marshal(v)
+		return `{"role":"assistant","content":` + string(b) + `}`
+	}
+	a.say(msg(`{"questions":["Q1?","Q2?","Q3?"]}`), msg(`{"score":88,"feedback":"Good."}`))
+	a.post(base+"/assess", "skill", git)
+	has(t, a.post(base+"/assess/grade", "skill", git, "answer", "x", "answer", "y", "answer", "z"), "at Working level", "Proposed by the assessment")
+
+	a.post(base+"/change", "page", "path", "op", "set_strategy", "strategy", "deep")
+	page := a.post(base+"/proposals/p1", "decision", "apply", "page", "path")
+	has(t, page, "the plan changed since this was proposed")
+	if strings.Contains(page, `status skipped">Skipped`) {
+		t.Error("Git was skipped at a higher level on evidence for a lower one")
 	}
 }

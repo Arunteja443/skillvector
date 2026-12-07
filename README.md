@@ -42,7 +42,7 @@ Flags: `-addr`, `-data`, `-llm-url`, `-llm-model`, `-llm-timeout` (`go run . -h`
 
 ### Test it
 
-    go test ./...                # 80+ cases, no network, no LLM needed
+    go test ./...                # 100+ cases, no internet, no LLM needed
     go test -race ./...
     gofmt -l . && go vet ./...   # both print nothing
 
@@ -72,11 +72,13 @@ The model gets four read tools (`get_profile`, `get_gap_analysis`,
   `State.Apply` validation as the UI's own buttons. If the planner rejects it
   (unknown skill, moving a step before its prerequisite, bad level) the rejection
   goes back to the model as a tool result so it can correct itself or explain.
-- A valid proposal waits for the learner. Applying it re-validates against the
-  current plan.
+- A valid proposal waits for the learner and is bound to the plan it was made
+  for. If the goal, scope, pace or strategy changes first, it is refused as
+  stale: evidence about one plan does not authorise a change to another.
 - Two guards run in code, because a prompt is only a request: an answer with
-  no tool call behind it is sent back once, and so is an answer that announces
-  a change without a validated proposal. Guard hits are shown with the tool calls.
+  no planner-answered tool call behind it is sent back once, and a second such
+  answer is dropped for the fallback. An answer that announces a change without
+  a validated proposal is also sent back once. Guard hits are shown with the tool calls.
 - Provider failures are classified: timeout, rate limit, bad credentials,
   outage, unusable output. Temporary ones are retried with backoff, bounded.
   When the model still cannot answer, the learner gets a plan review **computed
@@ -144,5 +146,7 @@ bodies are limited to 64 KB. Do not expose it to a network as is.
 
 - Step exercises and criteria come from level templates, so they read generic for some skills.
 - Completion is self-reported against criteria; the AI assessment is provisional evidence.
+- History records changes to the plan. Completing a step or logging time is progress and shows on the Path page.
+- An independent Codex review read the code but could not run it in its sandbox; its three High and six Medium findings are fixed (see D7 in the work log).
 - The promise guard is a regular expression and can miss or over-match.
 - A small local model gives short, sometimes clumsy answers; the guarantees come from the planner, not the model.
