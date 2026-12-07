@@ -25,7 +25,7 @@ def clean(v):
         return [clean(x) for x in v]
     if isinstance(v, str):
         v = v.replace(home, "~").replace("-" + home.strip("/").replace("/", "-"), "-HOME")
-        v = re.sub(r"\b%s\b" % re.escape(user), "USER", v)
+        v = re.sub(re.escape(user), "USER", v, flags=re.I)
         return uuid.sub("ID", email.sub("EMAIL", v))
     return v
 
