@@ -52,7 +52,7 @@ func run(log *slog.Logger) error {
 	srv := &web.Server{
 		Graph: graph, Store: st, Faults: faults, Log: log,
 		Agent: &agent.Strategist{
-			Graph: graph, MaxTurns: 6, Budget: 2 * *llmTimeout,
+			Graph: graph, MaxTurns: 8, Budget: 2 * *llmTimeout,
 			LLM: &agent.Client{
 				BaseURL: *llmURL, Model: *llmModel,
 				APIKey:  os.Getenv("LLM_API_KEY"), // from the environment only, so it never shows up in a process list

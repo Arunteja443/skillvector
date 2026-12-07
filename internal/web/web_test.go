@@ -240,7 +240,8 @@ func TestDegradesAndRecovers(t *testing.T) {
 	has(t, a.post(base+"/status", "skill", a.skillID("Git"), "status", "completed"), "Git: Completed.")
 
 	a.post("/dev/fault", "fault", "", "back", base+"/agent")
-	a.say(`{"role":"assistant","content":"Back."}`)
+	a.say(`{"role":"assistant","content":"","tool_calls":[{"id":"1","type":"function","function":{"name":"get_learning_path","arguments":"{}"}}]}`,
+		`{"role":"assistant","content":"Back."}`)
 	has(t, a.post(base+"/agent", "question", "Still there?"), "LLM · fake", "Back.")
 }
 

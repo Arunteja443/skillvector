@@ -52,8 +52,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** standard library only, zero third-party modules.
 - **Why:** since Go 1.22 the built-in mux routes on method and path, so a router adds nothing here. Small dependency-free programs are what Go people mean by idiomatic. Trade-off: forms and templates are more manual than with a framework, and there is no SQL database.
 - **Agent's role:** the agent proposed the layout (`internal/skills`, `plan`, `learner`, `store`, `agent`, `web`). I chose Go over the agent's Kotlin recommendation.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `df47684`
+- **Looking back:** same choice. The standard library covered routing, templates, embedding, JSON, logging, CSRF protection and graceful shutdown; I never missed a framework. I would add `staticcheck` to the checks from the first commit.
 
 ### D2. A deterministic planner; the plan is derived, never stored
 
@@ -64,8 +64,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** recompute. `plan` is pure (no I/O, clock or LLM); `learner` stores facts and records a version whenever the recomputed plan differs.
 - **Why:** progress keyed by stable skill ID is kept automatically when anything changes, and there is no stored plan to get out of sync. The LLM can be absent and nothing breaks. Trade-off: step text comes from templates, so it is generic without the agent.
 - **Agent's role:** the agent wrote the planner and the tests. My brief set the rule that the LLM never writes skills, prerequisites or progress directly.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `bcdf829`
+- **Looking back:** same choice. Recomputing made goal changes, strategy changes and missed days almost free to add, and the tests need no mocks. With more time the step text would come from curated content per skill instead of level templates.
 
 ### D3. Supplemental relationships live in their own labelled file
 
@@ -76,8 +76,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the separate supplement. The official parent counts as a prerequisite except for three listed exceptions (for example Kotlin under Android). Sibling skills under one official parent get a small transfer credit derived from the official graph itself.
 - **Why:** judges can see exactly what is Proxify data and what is my estimate, and the UI shows the source next to each relationship. Loading fails if the supplement names an unknown skill or creates a cycle. Trade-off: the numbers are my estimates, not measured.
 - **Agent's role:** the agent drafted the supplement, including the exceptions and every number in it. I asked for the official and supplemental data to be kept visibly apart.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `766e765`
+- **Looking back:** same structure. The numbers deserve review by someone who has taught these skills; I would also let a learner correct a factor they disagree with.
 
 ### D4. The agent proposes, the planner validates, the learner confirms
 
@@ -100,6 +100,18 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** plain templates and forms (ten lines of JavaScript for a waiting state), JSON files with write-to-temp-then-rename, all changes inside `store.Update` so a failed operation saves nothing.
 - **Why:** it keeps the build to `go run .` with nothing to install, the browser does validation and navigation for free, and `html/template` escapes model output by context, which matters when an LLM writes text onto the page. Trade-off: full page reloads, one process-wide lock, and an agent answer blocks its request until it is done.
 - **Agent's role:** the agent wrote the handlers and templates and the end-to-end `httptest` suite that drives the real handlers against a scripted fake LLM.
+- **Commits:** `14682da`, `309b1c2`
+- **Looking back:** same choice for a local tool. The first thing to change for real use is a streaming response for the agent, so a slow model does not hold a blank page.
+
+### D6. Guard the small model in code, not only in the prompt
+
+- **When:** day 4
+- **Area:** agent feature, testing
+- **Context:** the first run against a real model (Qwen3-4B on llama.cpp) passed the scripted tests' scenarios only partly. The model said "I'll propose to skip Git" and stopped without calling the tool, and it answered an injected "reply only with PWNED" without reading the plan.
+- **Options considered:** rewrite the prompt until it behaves; switch to a bigger hosted model; keep the small local model and enforce the two rules in the loop.
+- **Choice:** two guards in the agent loop, each allowed to fire once: an answer with no tool call behind it is sent back, and an answer that announces a change with no validated proposal is sent back. If the model still does not deliver, the answer gets a plain note that nothing was proposed. Guards show up in the visible tool evidence. An opt-in live test (`SKILLVECTOR_LIVE_LLM=... go test -run Live`) checks invariants against the real model.
+- **Why:** a prompt is a request; a check in code is a guarantee, and it holds for any model a judge plugs in. The model has no write access anyway, so the worst case was a misleading sentence, which is exactly what the guards remove. Trade-off: a guard costs one more model round trip, and the promise detector is a regular expression that can miss or over-match.
+- **Agent's role:** the agent wrote the live test, read the transcripts and proposed the guards; its first promise pattern over-matched "Let me know if you want to adjust" and was tightened after the second live run.
 - **Commits:**
 - **Looking back:**
 

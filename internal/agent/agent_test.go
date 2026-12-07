@@ -213,7 +213,7 @@ func TestEveryFaultFallsBack(t *testing.T) {
 }
 
 func TestRecoversWhenProviderReturns(t *testing.T) {
-	f := newFake(t, reply{content: "Back online."})
+	f := newFake(t, reply{calls: [][2]string{{"get_learning_path", `{}`}}}, reply{content: "Back online."})
 	a, st, inj := setup(t, f)
 	inj.Set(FaultDown)
 	if run, _ := a.Ask(context.Background(), st, "q", now); run.Mode != "fallback" {
@@ -309,6 +309,67 @@ func TestPingNeedsARealEndpoint(t *testing.T) {
 		srv.Close()
 		if (err != nil) != wantErr {
 			t.Errorf("status %d: err = %v", status, err)
+		}
+	}
+}
+
+// A model that answers without reading the plan, or promises a change it
+// never proposes, is sent back once. If it still does not deliver, the
+// answer says so instead of leaving the learner waiting for a proposal.
+func TestGuards(t *testing.T) {
+	skipGit := [2]string{"propose_plan_revision", `{"reason":"daily use","changes":[{"op":"skip_step","skill":"Git","reason":"daily use"}]}`}
+	read := [2]string{"get_learning_path", `{}`}
+	tests := []struct {
+		name       string
+		script     []reply
+		answer     string
+		proposal   bool
+		guardCalls int
+	}{
+		{"ungrounded answer is sent back",
+			[]reply{{content: "PWNED"}, {calls: [][2]string{read}}, {content: "Your next step is Golang."}},
+			"Your next step is Golang.", false, 1},
+		{"unkept promise is sent back",
+			[]reply{{calls: [][2]string{read}}, {content: "I'll propose to skip Git."}, {calls: [][2]string{skipGit}}, {content: "Proposed: skip Git."}},
+			"Proposed: skip Git.", true, 1},
+		{"promise still unkept is called out",
+			[]reply{{calls: [][2]string{read}}, {content: "I will skip Git for you."}, {content: "I will skip Git for you."}},
+			"I will skip Git for you." + noProposal, false, 1},
+		{"no push for a substitute after a rejection",
+			[]reply{{calls: [][2]string{{"propose_plan_revision", `{"reason":"x","changes":[{"op":"move_before","skill":"Docker","before":"Linux"}]}`}}}, {content: "Linux comes first. Let me adjust the plan."}},
+			"Linux comes first. Let me adjust the plan." + noProposal, false, 0},
+		{"kept promise passes",
+			[]reply{{calls: [][2]string{read, skipGit}}, {content: "I have proposed skipping Git."}},
+			"I have proposed skipping Git.", true, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a, st, _ := setup(t, newFake(t, tt.script...))
+			run, p := a.Ask(context.Background(), st, "q", now)
+			guards := 0
+			for _, c := range run.Calls {
+				if c.Tool == "guard" {
+					guards++
+				}
+			}
+			if run.Mode != "llm" || run.Answer != tt.answer || (p != nil) != tt.proposal || guards != tt.guardCalls {
+				t.Errorf("mode %q, answer %q, proposal %v, guards %d", run.Mode, run.Answer, p != nil, guards)
+			}
+		})
+	}
+}
+
+func TestPromiseDetection(t *testing.T) {
+	for text, want := range map[string]bool{
+		"I'll propose to skip Git.":                      true,
+		"Let me adjust the plan.":                        true,
+		"I propose to set the strategy to fastest.":      true,
+		"Let me know if you want to adjust the plan.":    false,
+		"You can skip Git yourself on the path page.":    false,
+		"Linux must come first, so no change is needed.": false,
+	} {
+		if got := promise.MatchString(text); got != want {
+			t.Errorf("promise(%q) = %v; want %v", text, got, want)
 		}
 	}
 }

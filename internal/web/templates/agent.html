@@ -39,7 +39,8 @@
     <ol class="calls">
       {{range .Calls}}
       <li class="{{if .OK}}ok{{else}}bad{{end}}">
-        <code>{{.Tool}}({{.Args}})</code> {{if not .OK}}<span class="tag fallback">rejected</span>{{end}}
+        {{if eq .Tool "guard"}}<span class="tag fallback">guard</span> answer sent back: <q>{{.Args}}</q>
+        {{else}}<code>{{.Tool}}({{.Args}})</code> {{if not .OK}}<span class="tag fallback">rejected</span>{{end}}{{end}}
         <pre>{{.Result}}</pre>
       </li>
       {{end}}
