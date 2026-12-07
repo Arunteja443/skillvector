@@ -139,6 +139,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** see `git log --grep "Decision: D8"`
 - **Looking back:** the redesign found a real usability bug I would have shipped: "session 1 of about 84" on the first screen, which is accurate and discouraging. Showing the nearer milestone is the same data, better chosen.
 
+### D9. 3D without a library
+
+- **When:** day 4
+- **Area:** UI
+- **Context:** after D8 I still found the app looked like an ordinary dashboard and asked for something with real visual pull: animation, 3D, possibly generated video through the Higgsfield connector.
+- **Options considered:** generated hero video (Higgsfield: paid credits, an external account, megabytes of media in the repo, and it shows nothing true about the learner); three.js or a force-graph library (a vendored dependency and a looser Content-Security-Policy, in a project whose point is the standard library); a hand-written canvas renderer.
+- **Choice:** the hand-written renderer. Every skill in Proxify's graph is a star in a turning 3D cloud; the learner's skills are lit and the path is an animated route. It can be dragged, and a step can be clicked to open it. About 170 lines of plain JavaScript, no library, the same policy.
+- **Why:** the picture is the data model, so it explains the product instead of decorating it, and it costs no dependency. The stars are also in the page as a list, so it degrades to text, and it holds still for people who ask for reduced motion. Trade-off: canvas 2D with my own projection is fine for 100 skills and would not scale to thousands.
+- **Agent's role:** Claude Code researched Higgsfield and current 3D practice, recommended against the video and wrote the renderer. I chose the direction and rejected the first, flatter redesign.
+- **Commits:** see `git log --grep "Decision: D9"`
+- **Looking back:** asking "what would this animation tell the learner?" removed most of the options quickly.
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

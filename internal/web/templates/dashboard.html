@@ -13,10 +13,14 @@
     <small>Worked out from the two answers above: what to skip, what carries over, what to learn first.</small></li>
 </ol>
 {{else}}
-<header class="pagehead">
-  <h1>{{.L.Goal.Name}}</h1>
-  <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
-</header>
+<div class="stage">
+  <header class="pagehead">
+    <h1>{{.L.Goal.Name}}</h1>
+    <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
+    {{with .V.Next}}<p class="lead">You are {{pct $.V.Analysis.KnownShare}}% of the way before you start. Next star: <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a>.</p>{{end}}
+  </header>
+  <figure class="space" data-cx="0.62" data-path="/l/{{.L.ID}}/path" aria-label="Your skills and learning path as a map of stars">{{template "space" .}}</figure>
+</div>
 
 <section class="route" aria-label="Distance to the goal">
   <div class="route-ends"><span>Starting from zero</span><span>{{.L.Goal.Name}}</span></div>

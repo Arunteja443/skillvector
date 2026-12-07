@@ -203,6 +203,7 @@ type pageData struct {
 	Skills   []skills.Skill   // profile, gaps: for the datalist
 	Options  []learner.Option // path, dashboard
 	Diagram  *diagram         // gaps
+	Stars    []star           // home, dashboard: the 3D skill space
 	LLM      string           // agent: "" when reachable, otherwise why not
 	Model    string
 	PassMark int
@@ -222,7 +223,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return s.render(w, r, pageData{Page: "home", Learners: list})
+	return s.render(w, r, pageData{Page: "home", Learners: list, Stars: newStars(s.Graph, nil)})
 }
 
 func (s *Server) page(name string) func(http.ResponseWriter, *http.Request) error {
@@ -237,7 +238,10 @@ func (s *Server) page(name string) func(http.ResponseWriter, *http.Request) erro
 		}
 		d := pageData{Page: name, L: st, V: v, Goals: s.Graph.Goals(), Skills: v.Graph.All()}
 		switch name {
-		case "path", "dashboard":
+		case "dashboard":
+			d.Stars = newStars(v.Graph, v)
+			fallthrough
+		case "path":
 			d.Options = v.Compare(s.Graph)
 		case "gaps":
 			d.Diagram = newDiagram(v)
@@ -727,6 +731,69 @@ var funcs = template.FuncMap{
 		}
 		return v
 	},
+}
+
+// ---- skill space ------------------------------------------------------------
+
+// star is one skill in the 3D skill space. The page carries the stars as a
+// plain list; static/space.js draws them.
+type star struct {
+	ID, Parent int
+	Name       string
+	State      string // "", have, learn, next or done
+	Step       int    // position in the learning path, 0 if it is not a step
+}
+
+// newStars marks every skill in the graph with what it means to the learner.
+// With no learner it shows the example the home page describes in words.
+func newStars(g *skills.Graph, v *learner.View) []star {
+	state, step := map[skills.ID]string{}, map[skills.ID]int{}
+	if v == nil {
+		for _, name := range []string{"Python", "Django", "REST API", "PostgreSQL", "SQL"} {
+			if id, ok := g.Resolve(name); ok {
+				state[id] = "have"
+			}
+		}
+		for i, name := range []string{"Golang", "Linux", "Docker"} {
+			if id, ok := g.Resolve(name); ok {
+				state[id], step[id] = "learn", i+1
+				if i == 0 {
+					state[id] = "next"
+				}
+			}
+		}
+	} else {
+		for _, c := range v.State.Claims {
+			if c.Level > 0 {
+				state[c.Skill] = "have"
+			}
+		}
+		for _, gap := range v.Analysis.Gaps {
+			if gap.Status == plan.Met {
+				state[gap.Skill] = "have"
+			}
+		}
+		for _, s := range v.Steps {
+			step[s.Skill] = s.N
+			switch {
+			case !s.Open():
+				state[s.Skill] = "done"
+			case v.Next != nil && v.Next.Skill == s.Skill:
+				state[s.Skill] = "next"
+			default:
+				state[s.Skill] = "learn"
+			}
+		}
+	}
+	all := g.All()
+	out := make([]star, len(all))
+	for i, sk := range all {
+		out[i] = star{ID: int(sk.ID), Name: sk.Name, State: state[sk.ID], Step: step[sk.ID]}
+		if sk.ParentID != nil {
+			out[i].Parent = int(*sk.ParentID)
+		}
+	}
+	return out
 }
 
 // ---- skill diagram ----------------------------------------------------------

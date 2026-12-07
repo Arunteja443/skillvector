@@ -5,8 +5,8 @@ Screen recording only. Before recording: start the LLM and `go run .`, open
 
 | Time | Screen | Do | Say |
 |---|---|---|---|
-| 0:00 | Home | Show the page. | "SkillVector, built in Go with only the standard library. My home stack is not Go." |
-| 0:10 | Home → Today | Click **Load a demo learner**. | "A senior Python developer who wants to be a Go backend engineer." |
+| 0:00 | Home | Show the page; drag the star map once. | "SkillVector, built in Go with only the standard library. My home stack is not Go." |
+| 0:10 | Home → Today | Click **Load a demo learner**. Point at the star map: green stars, dashed route, pulsing Golang. | "A senior Python developer who wants to be a Go backend engineer. Every star is a skill in Proxify's graph: green is what she already has, the dashed line is her path." |
 | 0:20 | **Profile** | Scroll the skills table. Add `k8s`, Working, 1 year. Point at Docker "counted as Aware". | "Skill profile: skills, levels, years, role, goal, time per day. Aliases resolve to the official graph. A level held for five months is counted lower." |
 | 0:40 | **Gaps** | Show the diagram and the verdict column. Add `Redis`. Try to remove `Linux` (refused). Remove `Microservices`. | "Gap analysis from Proxify's skill graph. Skip, adapt or learn. Python saves 30% of Go. I can add and remove skills; removing a prerequisite is refused." |
 | 1:05 | **Path** | Show the strategy cards, then step 1 with its exercise and criteria. Point at "Waits for: Linux" on Docker. | "The path, prerequisites first. Each step has an exercise and completion criteria. Docker waits for Linux." |

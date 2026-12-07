@@ -6,6 +6,7 @@
 <title>SkillVector{{with .L}} · {{.Name}}{{end}}</title>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
+{{if .Stars}}<script src="/static/space.js" defer></script>{{end}}
 </head>
 <body class="{{if .L}}app{{else}}bare{{end}}">
 <svg class="sprite" aria-hidden="true">
@@ -89,3 +90,9 @@
 {{end}}
 
 {{define "level"}}<span class="lvl f{{num .From}} t{{num .Required}}" aria-hidden="true"></span>{{end}}
+
+{{define "space"}}
+<canvas aria-hidden="true"></canvas>
+<ol class="stars" hidden>{{range .Stars}}<li data-id="{{.ID}}" data-parent="{{.Parent}}" data-state="{{.State}}" data-step="{{.Step}}">{{.Name}}</li>{{end}}</ol>
+<figcaption><span class="key have">you have it</span><span class="key learn">on your path</span><span class="key next">next</span><span>Every star is a skill in Proxify's graph. Drag to turn it{{if .L}}, click a step to open it{{end}}.</span></figcaption>
+{{end}}

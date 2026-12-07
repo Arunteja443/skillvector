@@ -130,9 +130,7 @@ label.inline input { display: inline-block; margin: 0 .2rem; }
 .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 3rem; align-items: center; padding: 3rem 0 3.5rem; }
 .hero h1 { font-size: clamp(2.4rem, 5vw, 3.75rem); line-height: 1.04; letter-spacing: -.03em; margin-bottom: 1.25rem; }
 .hero p { font-size: 1.1rem; color: var(--muted); margin-bottom: 1.5rem; max-width: 34rem; }
-.sample { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.5rem; box-shadow: var(--shadow); }
-.sample figcaption { font-size: .875rem; color: var(--muted); margin: 0 0 1rem; }
-.sample ul { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: .7rem; }
+.sample { list-style: none; padding: 1.25rem 0 0; margin: 2rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .7rem; max-width: 34rem; }
 .sample li { display: grid; grid-template-columns: 4rem 1fr; column-gap: .75rem; align-items: baseline; }
 .sample li .verdict { justify-self: start; }
 .sample li small { grid-column: 2; }
@@ -145,6 +143,24 @@ label.inline input { display: inline-block; margin: 0 .2rem; }
 .learners a .i { color: var(--muted); transition: transform .2s var(--ease), color .15s; }
 .learners a:hover .i { transform: translateX(3px); color: var(--accent); }
 .learners form { padding-right: .6rem; }
+
+/* ---- the skill space ---- */
+.space { position: relative; margin: 0; }
+.space canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.space canvas:active { cursor: grabbing; }
+.space i { display: none; }
+.space figcaption { position: absolute; left: 1.25rem; right: 1.25rem; bottom: .9rem; margin: 0; pointer-events: none; }
+.key.have { background: var(--good-soft); border-color: var(--good); }
+.key.learn { background: var(--accent-soft); border-color: var(--accent); }
+.hero .space { height: min(34rem, 70vh); border-radius: 24px; background: radial-gradient(120% 90% at 60% 40%, var(--surface), var(--sunk)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.stage { position: relative; min-height: 23rem; margin: -1rem 0 2rem; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(90% 120% at 70% 40%, var(--surface), var(--sunk)); overflow: hidden; box-shadow: var(--shadow); }
+.stage .pagehead { position: relative; z-index: 1; margin: 0; padding: 2rem 2.25rem; max-width: 27rem; pointer-events: none; }
+.stage .pagehead a { pointer-events: auto; }
+.stage h1 { font-size: 2.6rem; }
+.stage .lead { margin: 1.25rem 0 0; font-size: 1.05rem; }
+.stage .space { position: absolute; inset: 0; }
+.stage .space canvas { mask-image: linear-gradient(90deg, transparent 18%, #000 52%); }
+.stage .space figcaption { left: 2.25rem; }
 
 /* ---- today ---- */
 .route { margin-bottom: 2rem; }
@@ -265,6 +281,17 @@ progress::-moz-progress-bar { background: var(--accent); }
 .versions .n { font-size: .78rem; }
 .version h2 { margin: 0 0 .15rem; }
 
+@supports (animation-timeline: view()) {
+  .step { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+@property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.mission { position: relative; }
+.mission::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--turn), transparent 0 70%, var(--accent) 85%, transparent 100%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: turn 5s linear infinite; pointer-events: none; }
+@keyframes turn { to { --turn: 360deg; } }
+.facts div { animation: .6s var(--ease) both vt-in; }
+.facts div:nth-child(2) { animation-delay: .07s; } .facts div:nth-child(3) { animation-delay: .14s; } .facts div:nth-child(4) { animation-delay: .21s; }
+
 /* ---- strategist ---- */
 .ask { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1.5rem; margin-bottom: 2rem; box-shadow: var(--shadow); }
 .ask label { font-weight: 600; color: var(--ink); font-size: 1rem; }
@@ -343,6 +370,12 @@ figcaption { font-size: .82rem; color: var(--muted); margin-top: .9rem; display:
   main { padding-top: 1.5rem; }
   h1 { font-size: 1.8rem; }
   .hero, .today { grid-template-columns: 1fr; gap: 2rem; }
+  .hero .space { height: 22rem; }
+  .stage { min-height: 0; }
+  .stage .pagehead { max-width: none; padding: 1.5rem 1.25rem .5rem; }
+  .stage .space { position: relative; height: 18rem; }
+  .stage .space canvas { mask-image: none; }
+  .stage h1 { font-size: 2rem; }
   .hero { padding: 1.5rem 0 2.5rem; }
   .facts { grid-template-columns: repeat(2, 1fr); row-gap: 1.1rem; }
   .facts div:nth-child(odd) { padding-left: 0; border: 0; }
