@@ -151,6 +151,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** see `git log --grep "Decision: D9"`
 - **Looking back:** asking "what would this animation tell the learner?" removed most of the options quickly.
 
+### D10. Describe yourself in a sentence; the sky answers
+
+- **When:** day 4
+- **Area:** skill profile, UI
+- **Context:** the 3D map looked good but the way in was still a profile form: pick a skill, pick a level, type years, repeat. I told the agent that nothing about that felt seamless or made me curious.
+- **Options considered:** keep the form and style it; send the sentence to the LLM and let it extract skills; read the sentence in Go against the graph's own names and aliases.
+- **Choice:** the Go reader, as a guided start page. The learner types "8 years of Python and Django, a bit of Docker" and the matching stars light up while they type. One click corrects a level. Preset goals then appear as cards ranked by how much the learner already covers, and on Today any star can be clicked to ask what that skill would add to the plan.
+- **Why:** it answers on every keystroke, works with the LLM down, and can only name skills that exist in the graph, so it cannot invent one. The form stays as the full profile for years and custom skills. Trade-off: it is word-order heuristics, not language understanding; "senior" and "8 years" are shared across a phrase by rules that will misread some sentences, which is why the result is shown for correction before anything depends on it.
+- **Agent's role:** Claude Code proposed the three pieces and wrote them. Its first phrase-splitting rule failed its own test twice ("PostgreSQL and REST APIs daily") before the rule that a grade at the end of a clause covers the whole clause.
+- **Commits:** see `git log --grep "Decision: D10"`
+- **Looking back:** ranking goals by head start turned out to be the most interesting screen: it shows the product's idea before the learner has committed to anything.
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

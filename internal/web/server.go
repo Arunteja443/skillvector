@@ -3,6 +3,7 @@ package web
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -10,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -38,7 +40,7 @@ type Server struct {
 	pages       map[string]*template.Template
 }
 
-var pageNames = []string{"home", "dashboard", "profile", "gaps", "path", "agent", "history"}
+var pageNames = []string{"home", "start", "dashboard", "profile", "gaps", "path", "agent", "history"}
 
 // Handler builds the routes. It panics if a template does not parse, which
 // can only happen through a programming error and is caught by any test.
@@ -66,6 +68,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /dev/clock", s.handle(s.setClock))
 
 	mux.HandleFunc("GET /l/{id}", s.handle(s.page("dashboard")))
+	mux.HandleFunc("GET /l/{id}/start", s.handle(s.page("start")))
+	mux.HandleFunc("GET /l/{id}/peek", s.handle(s.peek))
+	mux.HandleFunc("POST /l/{id}/intake", s.handle(s.intake))
+	mux.HandleFunc("POST /l/{id}/intake/preview", s.handle(s.intakePreview))
 	mux.HandleFunc("GET /l/{id}/profile", s.handle(s.page("profile")))
 	mux.HandleFunc("GET /l/{id}/gaps", s.handle(s.page("gaps")))
 	mux.HandleFunc("GET /l/{id}/path", s.handle(s.page("path")))
@@ -198,15 +204,16 @@ type pageData struct {
 	Offset int64
 	Back   string
 
-	Learners []*learner.State // home
-	Goals    []skills.Goal    // home, profile
-	Skills   []skills.Skill   // profile, gaps: for the datalist
-	Options  []learner.Option // path, dashboard
-	Diagram  *diagram         // gaps
-	Stars    []star           // home, dashboard: the 3D skill space
-	LLM      string           // agent: "" when reachable, otherwise why not
-	Model    string
-	PassMark int
+	Learners     []*learner.State // home
+	Goals        []skills.Goal    // home, profile
+	Skills       []skills.Skill   // profile, gaps: for the datalist
+	Options      []learner.Option // path, dashboard
+	Diagram      *diagram         // gaps
+	Stars        []star           // home, start, dashboard: the 3D skill space
+	Destinations []destination    // start: preset goals ranked by head start
+	LLM          string           // agent: "" when reachable, otherwise why not
+	Model        string
+	PassMark     int
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, d pageData) error {
@@ -236,8 +243,15 @@ func (s *Server) page(name string) func(http.ResponseWriter, *http.Request) erro
 		if err != nil {
 			return err
 		}
+		if name == "dashboard" && len(st.Goal.Targets) == 0 { // nothing to show yet: start the journey
+			http.Redirect(w, r, "/l/"+st.ID+"/start", http.StatusSeeOther)
+			return nil
+		}
 		d := pageData{Page: name, L: st, V: v, Goals: s.Graph.Goals(), Skills: v.Graph.All()}
 		switch name {
+		case "start":
+			d.Stars = newStars(v.Graph, v)
+			d.Destinations = s.destinations(st)
 		case "dashboard":
 			d.Stars = newStars(v.Graph, v)
 			fallthrough
@@ -266,7 +280,7 @@ func (s *Server) createLearner(w http.ResponseWriter, r *http.Request) error {
 	if err := s.Store.Create(st); err != nil {
 		return err
 	}
-	http.Redirect(w, r, "/l/"+st.ID+"/profile?msg="+url.QueryEscape("Welcome. Add your skills and pick a goal."), http.StatusSeeOther)
+	http.Redirect(w, r, "/l/"+st.ID+"/start", http.StatusSeeOther)
 	return nil
 }
 
@@ -348,7 +362,7 @@ func (s *Server) saveClaim(w http.ResponseWriter, r *http.Request) error {
 		}
 		return "Your skills changed: " + s.Graph.WithCustom(st.Custom).Name(id), st.SetClaim(id, skills.Level(level), years)
 	})
-	return s.back(w, r, "profile", msg, err)
+	return s.back(w, r, cameFrom(r, "profile"), msg, err)
 }
 
 func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) error {
@@ -359,6 +373,9 @@ func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) error {
 		}
 		return "Goal set: " + goal.Name, st.SetGoal(goal)
 	})
+	if r.FormValue("from") == "start" { // the guided start lands on Today, where the route is drawn
+		return s.back(w, r, "", "Course charted. Your first mission is below.", err)
+	}
 	return s.back(w, r, "gaps", "Goal set. Here is what stands between you and it.", err)
 }
 
@@ -731,6 +748,116 @@ var funcs = template.FuncMap{
 		}
 		return v
 	},
+}
+
+// cameFrom sends a form on the guided start page back there.
+func cameFrom(r *http.Request, page string) string {
+	if r.FormValue("from") == "start" {
+		return "start"
+	}
+	return page
+}
+
+// ---- guided start -----------------------------------------------------------
+
+// intake turns a sentence about the learner into skills on the profile.
+func (s *Server) intake(w http.ResponseWriter, r *http.Request) error {
+	var msg string
+	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
+		heard, err := st.Hear(v.Graph, r.FormValue("text"))
+		msg = fmt.Sprintf("Understood %d skill%s. Correct anything I got wrong, then pick where to go.", len(heard), plural(len(heard)))
+		return "Skills described in a sentence", err
+	})
+	return s.back(w, r, "start", msg, err)
+}
+
+// intakePreview answers while the learner is still typing. It changes nothing.
+func (s *Server) intakePreview(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Store.Get(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	text := r.FormValue("text")
+	heard, _ := learner.Listen(s.Graph.WithCustom(st.Custom), text[:min(len(text), 2000)])
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	return json.NewEncoder(w).Encode(heard)
+}
+
+// destination is a preset goal seen from where the learner stands today.
+type destination struct {
+	Goal    skills.Goal
+	Covered float64 // share of the effort prior knowledge already covers
+	Hours   float64
+	Steps   int
+	Finish  time.Time
+}
+
+// destinations ranks the preset goals by how much of each the learner
+// already covers, so the head start is visible before a goal is chosen.
+func (s *Server) destinations(st *learner.State) []destination {
+	var out []destination
+	for _, g := range s.Graph.Goals() {
+		c := st.Clone()
+		if c.SetGoal(presetGoal(g)) != nil {
+			continue
+		}
+		v, err := learner.Build(s.Graph, c, s.now())
+		if err != nil {
+			continue
+		}
+		d := destination{Goal: g, Covered: v.Analysis.KnownShare, Hours: v.HoursLeft, Finish: v.Schedule.Finish}
+		for _, step := range v.Steps {
+			if step.Open() {
+				d.Steps++
+			}
+		}
+		out = append(out, d)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Covered > out[j].Covered })
+	return out
+}
+
+// peek answers "what would this skill take?" for a star on the map.
+func (s *Server) peek(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Store.Get(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	v, err := learner.Build(s.Graph, st, s.now())
+	if err != nil {
+		return err
+	}
+	n, _ := strconv.Atoi(r.URL.Query().Get("skill"))
+	sk, ok := v.Graph.Skill(skills.ID(n))
+	if !ok {
+		http.Error(w, "No such skill.", http.StatusNotFound)
+		return nil
+	}
+	p := struct {
+		L      *learner.State
+		Name   string
+		Step   *learner.StepView
+		Have   skills.Level
+		Effect []string
+		Reason string
+	}{L: st, Name: sk.Name}
+	if step, ok := v.Step(sk.ID); ok {
+		p.Step = step
+	}
+	for _, c := range st.Claims {
+		if c.Skill == sk.ID {
+			p.Have = min(c.Level, plan.ExperienceCap(c.Years))
+		}
+	}
+	if p.Step == nil && p.Have == skills.None {
+		if p.Effect, err = st.Preview(s.Graph, []learner.Change{{Op: "add_skill", Skill: sk.Name}}, s.now()); err != nil {
+			p.Reason = strings.TrimPrefix(err.Error(), "invalid: ")
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	return s.pages["dashboard"].ExecuteTemplate(w, "peek", p)
 }
 
 // ---- skill space ------------------------------------------------------------

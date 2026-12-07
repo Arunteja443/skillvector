@@ -1,0 +1,59 @@
+{{define "content"}}
+<div class="start">
+  <section class="tell">
+    <h1>{{if .L.Claims}}Your sky so far{{else}}What do you do, {{.L.Name}}?{{end}}</h1>
+    <p class="sub">{{if .L.Claims}}Add more the same way, or fix a level with one click.{{else}}Say it the way you would to a colleague, and watch your stars light up.{{end}}</p>
+    <form method="post" action="/l/{{.L.ID}}/intake">
+      <label class="sr" for="text">Describe your experience</label>
+      <textarea id="text" name="text" rows="{{if .L.Claims}}2{{else}}4{{end}}" required maxlength="2000" autocomplete="off"
+        data-intake="/l/{{.L.ID}}/intake/preview"
+        data-example="I'm a senior Python developer with 8 years of Python and Django, PostgreSQL and REST APIs daily, and a bit of Docker."
+        placeholder="{{if .L.Claims}}Also 2 years of React and some Kubernetes…{{else}}I'm a senior Python developer with 8 years of Python and Django, PostgreSQL and REST APIs daily, and a bit of Docker.{{end}}"></textarea>
+      <ul class="heard" aria-live="polite" aria-label="Skills recognised so far"></ul>
+      <div class="row">
+        <button class="primary">{{if .L.Claims}}Add these{{else}}That's me{{end}}</button>
+        {{if not .L.Claims}}<button type="button" data-type-example hidden>Show me an example</button>{{end}}
+      </div>
+    </form>
+
+    {{if .L.Claims}}
+    <h2>What I understood</h2>
+    <ul class="claims">
+      {{range $c := .L.Claims}}
+      <li>
+        <b>{{$.V.Graph.Name $c.Skill}}</b>
+        <form method="post" action="/l/{{$.L.ID}}/claims" class="levels" aria-label="Level for {{$.V.Graph.Name $c.Skill}}">
+          <input type="hidden" name="from" value="start"><input type="hidden" name="skill" value="{{$.V.Graph.Name $c.Skill}}"><input type="hidden" name="years" value="{{$c.Years}}">
+          {{range levels}}<button name="level" value="{{num .}}" {{if eq . $c.Level}}aria-pressed="true"{{end}}>{{.}}</button>{{end}}
+          <button name="level" value="0" class="quiet" aria-label="Remove {{$.V.Graph.Name $c.Skill}}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </form>
+        {{if ne (trusted $c) $c.Level}}<small>counted as {{trusted $c}} for now: {{$c.Years}} y is a short time at that level</small>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    <p class="muted">Years and custom skills live on the <a href="/l/{{.L.ID}}/profile">full profile</a>.</p>
+    {{end}}
+  </section>
+  <figure class="space" aria-label="Your skills as a map of stars">{{template "space" .}}</figure>
+</div>
+
+{{if .L.Claims}}
+<section class="go" id="go">
+  <h2>Where could you go?</h2>
+  <p class="sub">Ranked by how much of the way you have already covered.</p>
+  <div class="dests">
+    {{range .Destinations}}
+    <form method="post" action="/l/{{$.L.ID}}/goal" class="dest">
+      <input type="hidden" name="from" value="start"><input type="hidden" name="preset" value="{{.Goal.ID}}">
+      <h3>{{.Goal.Name}}</h3>
+      <p class="covered"><b>{{pct .Covered}}%</b> already yours</p>
+      <progress max="100" value="{{pct .Covered}}">{{pct .Covered}}%</progress>
+      <p class="muted num">{{hrs .Hours}} h to go · {{.Steps}} step{{if ne .Steps 1}}s{{end}} · around {{.Finish.Format "Jan 2006"}}</p>
+      <button class="primary">Chart this course <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </form>
+    {{end}}
+  </div>
+  <p class="muted">Something else in mind? <a href="/l/{{.L.ID}}/profile#your-goal">Describe your own goal</a>.</p>
+</section>
+{{end}}
+{{end}}

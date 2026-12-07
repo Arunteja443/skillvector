@@ -455,3 +455,32 @@ func TestCompletingAStepNamesWhatItUnlocks(t *testing.T) {
 		t.Errorf("UnlockedBy(Linux) = %v; want [Docker]", got)
 	}
 }
+
+func TestListenReadsSkillsLevelsAndYears(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	heard, role := Listen(f.g, "I'm a senior Python developer with 8 years of Python and Django, PostgreSQL and REST APIs daily, and a bit of Docker. I want to go deeper next year.")
+	got := map[string]Heard{}
+	for _, h := range heard {
+		got[h.Name] = h
+	}
+	for name, want := range map[string]Heard{
+		"Python":     {Level: skills.Expert, Years: 8},
+		"Django":     {Level: skills.Expert, Years: 8}, // carried over from "8 years of Python and ..."
+		"PostgreSQL": {Level: skills.Proficient, Years: 2},
+		"REST API":   {Level: skills.Proficient, Years: 2}, // plural, alias, level word after it
+		"Docker":     {Level: skills.Aware, Years: 0.3},
+	} {
+		if h := got[name]; h.Level != want.Level || h.Years != want.Years {
+			t.Errorf("%s: %v for %v years; want %v for %v", name, h.Level, h.Years, want.Level, want.Years)
+		}
+	}
+	if len(heard) != 5 { // "go" and "next" in lower case are English, not Golang and Next.js
+		t.Errorf("heard %d skills (%v); want 5", len(heard), heard)
+	}
+	if role != "senior Python developer" {
+		t.Errorf("role = %q", role)
+	}
+	if _, err := f.s.Hear(f.g, "I like long walks."); !errors.Is(err, ErrInvalid) {
+		t.Errorf("no skills: err = %v; want invalid", err)
+	}
+}

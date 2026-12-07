@@ -10,7 +10,7 @@ function space(fig) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const stars = [...fig.querySelectorAll(".stars li")].map((li) => ({
     id: li.dataset.id, parent: li.dataset.parent, state: li.dataset.state,
-    step: +li.dataset.step, name: li.textContent.trim(),
+    step: +li.dataset.step, name: li.textContent.trim(), base: li.dataset.state,
   }));
   const byId = new Map(stars.map((s) => [s.id, s]));
   layout(stars, byId);
@@ -31,7 +31,8 @@ function space(fig) {
 
   // Start with the next step facing the viewer, then sway around that view
   // so the route stays readable; dragging turns it freely.
-  const home = focus ? Math.atan2(focus.p[0], -focus.p[2]) : 0.6;
+  const facing = (s) => Math.atan2(s.p[0], -s.p[2]);
+  let home = focus ? facing(focus) : 0.6, target = home;
   let w = 0, h = 0, yaw = home, turned = 0, pitch = 0.32, hover = null, drag = null;
   const celebrate = document.querySelector(".flash.ok") ? performance.now() : 0;
   const cx = +(fig.dataset.cx || 0.5);
@@ -98,6 +99,11 @@ function space(fig) {
         ctx.globalAlpha = (1 - beat) * 0.7; ctx.lineWidth = 1.5;
         ring(s.x, s.y, r + 4 + beat * 16);
       }
+      if (s.born && now - s.born < 900) { // a star that was just lit
+        const f = (now - s.born) / 900;
+        ctx.globalAlpha = 1 - f; ctx.lineWidth = 2;
+        ring(s.x, s.y, r + f * 34);
+      }
       if ((lit && s.near > 0.35) || s === hover || s.state === "next") {
         ctx.globalAlpha = s === hover || s.state === "next" ? 1 : 0.35 + 0.65 * s.near;
         ctx.fillStyle = ink.ink;
@@ -122,11 +128,14 @@ function space(fig) {
   const ring = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); };
 
   // Turn by itself while nobody is holding it; stop when off screen.
-  let visible = false, running = false;
+  let visible = false, running = false, sway = 0, last = performance.now();
   function frame(now) {
     running = visible && !document.hidden && !still;
     if (!running) return;
-    yaw = home + turned + 0.75 * Math.sin(now * 0.00022);
+    home += (target - home) * 0.04; // glide towards whatever was lit last
+    if (!hover && !drag) sway += now - last; // hold still under the pointer so a star can be clicked
+    last = now;
+    yaw = home + turned + 0.75 * Math.sin(sway * 0.00022);
     draw(now);
     requestAnimationFrame(frame);
   }
@@ -152,14 +161,33 @@ function space(fig) {
         if (d < bestD) { best = s; bestD = d; }
       }
       hover = best;
-      canvas.style.cursor = best && best.step && fig.dataset.path ? "pointer" : "grab";
+      canvas.style.cursor = best && fig.dataset.peek ? "pointer" : "grab";
     }
     if (still) draw(performance.now());
   });
-  canvas.addEventListener("pointerup", () => {
-    const clicked = drag && drag.moved < 5 && hover && hover.step && fig.dataset.path;
+  // A click on a star asks the server what that skill would take.
+  const card = fig.parentElement.querySelector(".peek");
+  canvas.addEventListener("pointerup", async () => {
+    const clicked = drag && drag.moved < 5, picked = clicked ? hover : null;
     drag = null;
-    if (clicked) location.href = `${fig.dataset.path}#s${hover.id}`;
+    if (!card || !fig.dataset.peek || !clicked) return;
+    card.hidden = true;
+    if (!picked) return;
+    const res = await fetch(`${fig.dataset.peek}?skill=${picked.id}`);
+    if (!res.ok) return;
+    card.innerHTML = await res.text(); // our own server-rendered, escaped fragment
+    card.hidden = false;
+  });
+  // The start page lights stars while the learner is still typing.
+  fig.addEventListener("light", (e) => {
+    const ids = new Set(e.detail);
+    for (const s of stars) {
+      const want = ids.has(s.id) && !s.base ? "have" : s.base;
+      if (want === s.state) continue;
+      s.state = want;
+      if (want === "have") { s.born = performance.now(); target = facing(s); turned = 0; }
+    }
+    if (still) draw(performance.now());
   });
   canvas.addEventListener("pointerleave", () => { hover = null; });
 }

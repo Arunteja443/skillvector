@@ -238,6 +238,33 @@ func TestCoreFlow(t *testing.T) {
 	has(t, a.get(base+"/path"), `status completed">Completed`)
 }
 
+// The guided start: a sentence becomes skills, goals are ranked by head
+// start, and any star can be asked what it would take.
+func TestGuidedStart(t *testing.T) {
+	a := newApp(t)
+	page := a.post("/learners", "name", "Maya")
+	base := regexp.MustCompile(`/l/[0-9a-f]{16}`).FindString(page)
+	has(t, page, "What do you do, Maya?")
+	has(t, a.get(base), "What do you do, Maya?") // Today has nothing to show yet and leads here
+
+	preview := a.post(base+"/intake/preview", "text", "8 years of Python and a bit of Docker")
+	has(t, preview, `"name":"Python"`, `"level":"Proficient"`, `"name":"Docker"`, `"level":"Aware"`)
+	if strings.Contains(a.get(base+"/profile"), `name="skill" value="Python"`) {
+		t.Error("the preview changed the profile")
+	}
+	has(t, a.post(base+"/intake", "text", "nothing technical here"), `class="flash err"`, "no skill from the graph")
+
+	page = a.post(base+"/intake", "text", "I'm a senior Python developer with 8 years of Python and Django, PostgreSQL and REST APIs daily, and a bit of Docker.")
+	has(t, page, "Understood 5 skills", "Where could you go?", "Go Backend Engineer", "already yours", `data-state="have"`)
+	has(t, a.post(base+"/claims", "from", "start", "skill", "Docker", "level", "2", "years", "1"), "What I understood")
+
+	page = a.post(base+"/goal", "from", "start", "preset", "go-backend")
+	has(t, page, "Course charted", "Today's mission", `data-state="next"`)
+	has(t, a.get(base+"/peek?skill="+a.skillID("Kubernetes")), "Not on your path", "Add to my path")
+	has(t, a.get(base+"/peek?skill="+a.skillID("Python")), "You have this")
+	has(t, a.get(base+"/peek?skill="+a.skillID("Linux")), "of your path")
+}
+
 // The agent proposes, the planner validates, the learner confirms.
 func TestAgentProposalFlow(t *testing.T) {
 	a := newApp(t)

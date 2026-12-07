@@ -1,25 +1,13 @@
 {{define "content"}}
-{{if not .L.Goal.Targets}}
-<header class="pagehead">
-  <h1>Welcome, {{.L.Name}}</h1>
-  <p class="sub">No goal yet. Two short steps and you have a path.</p>
-</header>
-<ol class="ahead setup">
-  <li class="{{if .L.Claims}}completed{{else}}next{{end}}"><a href="/l/{{.L.ID}}/profile#your-skills">Add the skills you already have</a>
-    <small>{{if .L.Claims}}{{len .L.Claims}} added. Add more any time.{{else}}Even the ones that seem unrelated: that is where your head start comes from.{{end}}</small></li>
-  <li class="{{if .L.Claims}}next{{end}}"><a href="/l/{{.L.ID}}/profile#your-goal">Pick where you want to go</a>
-    <small>A role, a stack, or a project of your own.</small></li>
-  <li class="locked"><a href="/l/{{.L.ID}}/profile">Get your path and a first mission</a>
-    <small>Worked out from the two answers above: what to skip, what carries over, what to learn first.</small></li>
-</ol>
-{{else}}
+{{if .L.Goal.Targets}}
 <div class="stage">
   <header class="pagehead">
     <h1>{{.L.Goal.Name}}</h1>
     <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
     {{with .V.Next}}<p class="lead">You are {{pct $.V.Analysis.KnownShare}}% of the way before you start. Next star: <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a>.</p>{{end}}
   </header>
-  <figure class="space" data-cx="0.62" data-path="/l/{{.L.ID}}/path" aria-label="Your skills and learning path as a map of stars">{{template "space" .}}</figure>
+  <figure class="space" data-cx="0.62" data-peek="/l/{{.L.ID}}/peek" aria-label="Your skills and learning path as a map of stars">{{template "space" .}}</figure>
+  <aside class="peek" hidden aria-live="polite"></aside>
 </div>
 
 <section class="route" aria-label="Distance to the goal">

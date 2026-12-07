@@ -162,6 +162,44 @@ label.inline input { display: inline-block; margin: 0 .2rem; }
 .stage .space canvas { mask-image: linear-gradient(90deg, transparent 18%, #000 52%); }
 .stage .space figcaption { left: 2.25rem; }
 
+/* ---- guided start ---- */
+.start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2.5rem; align-items: start; margin-bottom: 3rem; }
+.start .space { position: sticky; top: 2rem; height: min(38rem, 78vh); border-radius: 24px; background: radial-gradient(120% 90% at 60% 40%, var(--surface), var(--sunk)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tell h1 { font-size: 2.6rem; }
+.tell .sub { color: var(--muted); font-size: 1.05rem; margin-bottom: 1.25rem; }
+.tell textarea { font-size: 1.15rem; line-height: 1.5; padding: 1rem 1.1rem; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
+.tell textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow); }
+.heard { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0 0 1rem; min-height: 1.9rem; }
+.heard li { background: var(--good-soft); color: var(--good); border-radius: 99px; padding: .15rem .7rem; font-size: .875rem; font-weight: 600; animation: .35s var(--ease) pop; }
+@keyframes pop { from { opacity: 0; transform: scale(.7); } }
+.claims { list-style: none; padding: 0; margin: 0 0 .75rem; }
+.claims li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.claims b { flex: 1; min-width: 8rem; }
+.claims small { flex-basis: 100%; color: var(--warn); }
+.levels { display: flex; align-items: center; }
+.levels button { border-radius: 0; margin-left: -1px; padding: .25rem .65rem; font-size: .82rem; font-weight: 500; color: var(--muted); }
+.levels button:first-of-type { border-radius: 8px 0 0 8px; }
+.levels button:nth-last-of-type(2) { border-radius: 0 8px 8px 0; }
+.levels button[aria-pressed] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; z-index: 1; }
+.levels .quiet { margin-left: .3rem; border-radius: 8px; }
+.go h2 { font: 600 1.9rem/1.15 var(--serif); letter-spacing: -.02em; margin: 0 0 .25rem; }
+.go .sub { color: var(--muted); margin-bottom: 1.25rem; }
+.dests { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.dest { display: grid; gap: .45rem; align-content: start; justify-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.2rem 1.3rem; transition: transform .25s var(--ease), border-color .2s, box-shadow .25s; }
+.dest:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--shadow); }
+.dest:first-child { border-color: var(--good); }
+.dest h3 { text-transform: none; margin: 0; font-size: 1.05rem; }
+.dest p { margin: 0; }
+.dest .covered b { font: 600 2.2rem/1.1 var(--serif); letter-spacing: -.02em; color: var(--good); margin-right: .2rem; }
+.dest progress { height: 5px; }
+.dest progress::-webkit-progress-value { background: var(--good); }
+.dest progress::-moz-progress-bar { background: var(--good); }
+.dest button { margin-top: .5rem; }
+.peek { position: absolute; z-index: 2; top: 1.25rem; right: 1.25rem; width: 17rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; box-shadow: var(--shadow); animation: .3s var(--ease) vt-in; }
+.peek h3 { text-transform: none; font-size: 1.05rem; }
+.peek p, .peek li { font-size: .9rem; }
+.peek > :last-child { margin-bottom: 0; }
+
 /* ---- today ---- */
 .route { margin-bottom: 2rem; }
 .route-ends { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-bottom: .4rem; }
@@ -369,7 +407,9 @@ figcaption { font-size: .82rem; color: var(--muted); margin-top: .9rem; display:
   .side nav .i, .who, .brand span { display: none; }
   main { padding-top: 1.5rem; }
   h1 { font-size: 1.8rem; }
-  .hero, .today { grid-template-columns: 1fr; gap: 2rem; }
+  .hero, .today, .start { grid-template-columns: 1fr; gap: 2rem; }
+  .start .space { position: relative; top: 0; height: 20rem; order: -1; }
+  .peek { position: static; width: auto; margin: 0 1.25rem 1.25rem; }
   .hero .space { height: 22rem; }
   .stage { min-height: 0; }
   .stage .pagehead { max-width: none; padding: 1.5rem 1.25rem .5rem; }

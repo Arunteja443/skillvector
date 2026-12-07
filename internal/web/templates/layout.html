@@ -94,5 +94,24 @@
 {{define "space"}}
 <canvas aria-hidden="true"></canvas>
 <ol class="stars" hidden>{{range .Stars}}<li data-id="{{.ID}}" data-parent="{{.Parent}}" data-state="{{.State}}" data-step="{{.Step}}">{{.Name}}</li>{{end}}</ol>
-<figcaption><span class="key have">you have it</span><span class="key learn">on your path</span><span class="key next">next</span><span>Every star is a skill in Proxify's graph. Drag to turn it{{if .L}}, click a step to open it{{end}}.</span></figcaption>
+<figcaption><span class="key have">you have it</span><span class="key learn">on your path</span><span class="key next">next</span><span>Every star is a skill in Proxify's graph. Drag to turn it{{if eq .Page "dashboard"}}, click any star to see what it would take{{end}}.</span></figcaption>
+{{end}}
+
+{{define "peek"}}
+<h3>{{.Name}}</h3>
+{{if .Step}}
+<p>Step {{.Step.N}} of your path · {{if .Step.Open}}{{hrs .Step.HoursLeft}} h left{{else}}{{label .Step.Status}}{{end}}.</p>
+<a class="button" href="/l/{{.L.ID}}/path#s{{num .Step.Skill}}">Open the step</a>
+{{else if .Have}}
+<p>You have this. It counts as {{.Have}}.</p>
+{{else if .Reason}}
+<p>{{.Reason}}</p>
+{{else}}
+<p class="muted">Not on your path. If you added it:</p>
+<ul class="tight">{{range .Effect}}<li>{{.}}</li>{{end}}</ul>
+<form method="post" action="/l/{{.L.ID}}/change">
+  <input type="hidden" name="op" value="add_skill"><input type="hidden" name="skill" value="{{.Name}}">
+  <button class="primary">Add to my path</button>
+</form>
+{{end}}
 {{end}}

@@ -7,6 +7,7 @@ Screen recording only. Before recording: start the LLM and `go run .`, open
 |---|---|---|---|
 | 0:00 | Home | Show the page; drag the star map once. | "SkillVector, built in Go with only the standard library. My home stack is not Go." |
 | 0:10 | Home → Today | Click **Load a demo learner**. Point at the star map: green stars, dashed route, pulsing Golang. | "A senior Python developer who wants to be a Go backend engineer. Every star is a skill in Proxify's graph: green is what she already has, the dashed line is her path." |
+| 0:12 | Home → Start (optional, replaces 0:10) | Type a name, **Start a profile**, click **Show me an example**, then **That's me**, then **Chart this course** on Go Backend Engineer. | "Or start from nothing: I describe myself in a sentence, the stars light up as I type, and goals are ranked by how far I already am." |
 | 0:20 | **Profile** | Scroll the skills table. Add `k8s`, Working, 1 year. Point at Docker "counted as Aware". | "Skill profile: skills, levels, years, role, goal, time per day. Aliases resolve to the official graph. A level held for five months is counted lower." |
 | 0:40 | **Gaps** | Show the diagram and the verdict column. Add `Redis`. Try to remove `Linux` (refused). Remove `Microservices`. | "Gap analysis from Proxify's skill graph. Skip, adapt or learn. Python saves 30% of Go. I can add and remove skills; removing a prerequisite is refused." |
 | 1:05 | **Path** | Show the strategy cards, then step 1 with its exercise and criteria. Point at "Waits for: Linux" on Docker. | "The path, prerequisites first. Each step has an exercise and completion criteria. Docker waits for Linux." |
@@ -20,5 +21,7 @@ Screen recording only. Before recording: start the LLM and `go run .`, open
 
 If time is short, drop the 2:15 row; the missed-days banner already shows "what
 happens if the path changes".
+
+On Today, clicking any star shows what adding that skill would cost; use it if a scene runs short.
 
 The Docker-before-Linux scene must come before Linux is completed: once Linux is done there is no prerequisite left to violate.
