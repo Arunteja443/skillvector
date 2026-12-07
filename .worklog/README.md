@@ -124,8 +124,8 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the fingerprint. A proposal whose plan has changed is marked stale and refused, and applying one proposal makes the other pending ones stale.
 - **Why:** a proposal is a reason plus evidence about one plan, not just a list of operations, and one rule covers the strategist and the assessment alike. Progress on steps does not change the fingerprint, so finishing a step does not void a proposal. Trade-off: a harmless change such as a new pace also voids pending proposals and the learner has to ask again.
 - **Agent's role:** Codex found it by reading the code; Claude Code confirmed it, wrote the failing test first and implemented the fix. The same review found two more defects fixed in the same commit: old minutes counted against a reopened step, and the grounding guard accepting a second ungrounded answer.
-- **Commits:**
-- **Looking back:**
+- **Commits:** `3bc9a73`, `5369ac4`
+- **Looking back:** the review was worth more than another feature. It could only read the code, not run it, and still found real defects my own tests had not looked for; my first fix for the quiz race was itself wrong (it compared timestamps) and the new test caught it. I would run the second agent after the first vertical slice next time, not at the end.
 
 ## Anything else
 
