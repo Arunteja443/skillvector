@@ -1,24 +1,25 @@
 {{define "content"}}
-<h1>Gap analysis</h1>
+<header class="pagehead"><h1>Gap analysis</h1>
+{{if .V.Analysis.Gaps}}<p class="sub">For <b>{{.L.Goal.Name}}</b> ({{.L.Strategy}} strategy) the skill graph asks for {{len .V.Analysis.Gaps}} skills. You already cover <b>{{pct .V.Analysis.KnownShare}}%</b> of that effort, which saves about <b>{{hrs .V.Analysis.HoursSaved}} h</b> of the {{hrs .V.Analysis.HoursFromZero}} h a beginner would need.</p>{{end}}
+</header>
 {{if not .V.Analysis.Gaps}}
 <p class="empty">Nothing to analyse yet. <a href="/l/{{.L.ID}}/profile">Pick a goal</a> first.</p>
 {{else}}
-<p>For <b>{{.L.Goal.Name}}</b> ({{.L.Strategy}} strategy) the skill graph asks for {{len .V.Analysis.Gaps}} skills. You already cover <b>{{pct .V.Analysis.KnownShare}}%</b> of that effort, which saves about <b>{{hrs .V.Analysis.HoursSaved}} h</b> of the {{hrs .V.Analysis.HoursFromZero}} h a beginner would need.</p>
 
 {{with .Diagram}}
-<figure class="card">
+<figure class="map">
   <svg viewBox="0 0 {{.W}} {{.H}}" width="{{.W}}" height="{{.H}}" role="img" aria-label="Skills needed for the goal, prerequisites on the left">
-    {{range .Edges}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" class="{{if .Supplemental}}sup{{end}}"/>{{end}}
-    {{range .Nodes}}<g class="{{.Class}}"><rect x="{{.X}}" y="{{.Y}}" width="160" height="30" rx="6"/><text x="{{.X}}" y="{{.Y}}" dx="80" dy="20" text-anchor="middle">{{.Name}}</text></g>{{end}}
+    {{range .Edges}}<path d="{{.D}}" class="{{if .Supplemental}}sup{{end}}"/>{{end}}
+    {{range .Nodes}}<g class="{{.Class}}"><rect x="{{.X}}" y="{{.Y}}" width="160" height="30" rx="9"/><text x="{{.X}}" y="{{.Y}}" dx="80" dy="20" text-anchor="middle">{{.Name}}</text></g>{{end}}
   </svg>
   <figcaption>
-    <span class="key met">you have it</span><span class="key partial">partly</span><span class="key missing">missing</span><span class="key completed">completed here</span><span class="key next">next step</span>
-    · solid line: official graph · dashed line: supplemental prerequisite
+    <span class="key met">you have it</span><span class="key partial">partly</span><span class="key missing">to learn</span><span class="key completed">completed here</span><span class="key next">next step</span>
+    <span>solid line: official graph · dashed line: supplemental prerequisite</span>
   </figcaption>
 </figure>
 {{end}}
 
-<table>
+<div class="scroll"><table>
   <thead><tr><th>Skill</th><th>Why it is here</th><th>Needs</th><th>You have</th><th>Verdict</th><th class="right">Hours</th><th></th></tr></thead>
   <tbody>
   {{range $g := .V.Analysis.Gaps}}
@@ -31,7 +32,8 @@
       {{$v := verdict $g}}<span class="verdict {{$v}}">{{$v}}</span>
       {{with $g.Credit}}<br><small>{{pct .Saving}}% carried over from {{$.V.Graph.Name .From}} ({{.Basis}}). Reuse: {{.Carries}}. New: {{.Differs}}.</small>{{end}}
     </td>
-    <td class="right num">{{if eq $v "skip"}}<s>{{hrs $g.HoursFull}}</s> 0{{else}}{{if ne (hrs $g.HoursFull) (hrs $g.HoursPlan)}}<s>{{hrs $g.HoursFull}}</s> {{end}}{{hrs $g.HoursPlan}}{{end}}</td>
+    <td class="right num">{{if eq $v "skip"}}<s>{{hrs $g.HoursFull}}</s> 0{{else}}{{if ne (hrs $g.HoursFull) (hrs $g.HoursPlan)}}<s>{{hrs $g.HoursFull}}</s> {{end}}{{hrs $g.HoursPlan}}{{end}}
+      <progress class="bar {{$v}}" max="{{hrs $g.HoursFull}}" value="{{if eq $v "skip"}}0{{else}}{{hrs $g.HoursPlan}}{{end}}" aria-hidden="true"></progress></td>
     <td class="right">
       <form method="post" action="/l/{{$.L.ID}}/change">
         <input type="hidden" name="page" value="gaps"><input type="hidden" name="op" value="remove_skill"><input type="hidden" name="skill" value="{{$g.Name}}">
@@ -41,7 +43,7 @@
   </tr>
   {{end}}
   </tbody>
-</table>
+</table></div>
 
 <section class="split">
   <form method="post" action="/l/{{.L.ID}}/change">
@@ -71,6 +73,6 @@
     {{else}}<p class="muted">Nothing removed.</p>{{end}}
   </div>
 </section>
-<p><a class="button primary" href="/l/{{.L.ID}}/path">See the learning path →</a></p>
+<p><a class="button primary" href="/l/{{.L.ID}}/path">See the learning path <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
 {{end}}
 {{end}}

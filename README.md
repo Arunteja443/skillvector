@@ -42,7 +42,7 @@ Flags: `-addr`, `-data`, `-llm-url`, `-llm-model`, `-llm-timeout` (`go run . -h`
 
 ### Test it
 
-    go test ./...                # about 100 cases, no internet, no LLM needed
+    go test ./...                # about 105 cases, no internet, no LLM needed
     go test -race ./...
     gofmt -l . && go vet ./...   # both print nothing
 
@@ -86,7 +86,7 @@ The model gets four read tools (`get_profile`, `get_gap_analysis`,
 - The AI assessment ("I know this — test me") has no fallback on purpose: with no
   LLM it says it is unavailable and changes nothing.
 
-**See it fail:** open *Demo controls* at the bottom of any page and choose a
+**See it fail:** open *Demo controls* in the bottom right corner of any page and choose a
 failure (provider down, timeout, 429, 401, 503, malformed JSON, empty reply,
 invalid tool arguments). The failure is injected at the HTTP transport, so the
 real client code handles it. Profile, gaps, path and progress keep working; set

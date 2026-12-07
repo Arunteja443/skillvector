@@ -12,9 +12,9 @@ Screen recording only. Before recording: start the LLM and `go run .`, open
 | 1:05 | **Path** | Show the strategy cards, then step 1 with its exercise and criteria. Point at "Waits for: Linux" on Docker. | "The path, prerequisites first. Each step has an exercise and completion criteria. Docker waits for Linux." |
 | 1:20 | **Strategist** | Click **Docker before Linux**. Open "What it did". | "The agent reads my real plan through tools. It tried to move Docker first, the planner rejected it, and it explains why." |
 | 1:40 | **Strategist** | Click **I already know Git**. Click **Apply** on the proposal. | "Here it proposes a change. It cannot apply it: the planner validated it and I confirm." |
-| 1:55 | **Path → Today** | Open step Linux, tick the criteria, **Mark complete** (Docker unlocks). On Today click **Done — log 20 minutes**, set time per day to 10, **Replan**. | "Progress: what is done, what is next. Change the pace and the plan is re-timed without losing anything." |
+| 1:55 | **Path → Today** | Open step Linux, tick the criteria, **Mark complete** (Docker unlocks). On Today click **Done — log 20 minutes** (the rhythm strip fills, the message names the next milestone), set time per day to 10, **Replan**. | "Progress: what is done, what is next, and how close the next milestone is. Change the pace and the plan is re-timed without losing anything." |
 | 2:15 | **Profile → History** | Set goal to *Kotlin + Spring Boot stack*. Open **History**. Set the goal back to Go. | "Change the goal: completed steps are kept, and the history says what changed and why." |
-| 2:30 | Demo controls | Set failure simulation to **Provider down**. Ask **Review my plan**. | "Now the LLM call fails. The answer is labelled fallback and comes from the planner, not a fake AI reply." |
+| 2:30 | Demo controls (bottom right) | Set failure simulation to **Provider down**. Ask **Review my plan**. | "Now the LLM call fails. The answer is labelled fallback and comes from the planner, not a fake AI reply." |
 | 2:40 | **Path** | Click through Path and Today; complete or start a step. | "Everything else keeps working." |
 | 2:48 | Demo controls | Set simulation to **Off**, ask again. Set the clock 4 days ahead, open **Today**. | "It recovers on the next call. And after four missed days: nothing lost, new date, or a catch-up pace." |
 

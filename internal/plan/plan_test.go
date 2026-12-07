@@ -266,3 +266,24 @@ func TestMissionFitsSession(t *testing.T) {
 		}
 	}
 }
+
+// A long step still offers a near milestone: the sessions left in its phase.
+func TestMissionCountsDownToTheNextPhase(t *testing.T) {
+	s := Step{Gap: Gap{Hours: 10}} // 600 minutes: Orient ends at 150, Build at 480
+	for _, tt := range []struct {
+		done   int
+		phase  string
+		next   string
+		toNext int
+	}{
+		{0, "Orient", "Build", 8},
+		{140, "Orient", "Build", 1},
+		{160, "Build", "Verify", 16},
+		{500, "Verify", "", 0},
+	} {
+		m := NewMission(s, tt.done, 20)
+		if m.Phase != tt.phase || m.NextPhase != tt.next || m.ToNext != tt.toNext {
+			t.Errorf("%d min done: %s, %d to %q; want %s, %d to %q", tt.done, m.Phase, m.ToNext, m.NextPhase, tt.phase, tt.toNext, tt.next)
+		}
+	}
+}

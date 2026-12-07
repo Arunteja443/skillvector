@@ -67,6 +67,8 @@ type State struct {
 	Prefer        []skills.ID              `json:"prefer,omitempty"`
 	Progress      map[skills.ID]*Progress  `json:"progress,omitempty"`
 	LastSession   string                   `json:"last_session,omitempty"`
+	Days          []string                 `json:"days,omitempty"` // dates with a logged session, oldest first
+	Cue           string                   `json:"cue,omitempty"`  // "after ...": when the learner plans to practise
 	MissedAcked   string                   `json:"missed_acked,omitempty"`
 	Versions      []Version                `json:"versions,omitempty"`
 	Proposals     []Proposal               `json:"proposals,omitempty"`
@@ -168,8 +170,30 @@ type View struct {
 	Percent    int
 	Done       int
 	MissedDays int
+	Week       []DayMark // the last seven days, today last
+	WeekDone   int       // days practised in Week
+	Run        int       // days practised in a row, counted back from the last one
+	DoneToday  bool
 	Slip       int // days the projected finish moved since the last recorded plan version
 	CatchUp    int // minutes per day that would win the slipped days back; 0 if nothing slipped
+}
+
+// DayMark is one day on the practice-rhythm strip.
+type DayMark struct {
+	Date  time.Time
+	Done  bool
+	Today bool
+}
+
+// UnlockedBy lists the steps that are waiting only for the named step.
+func (v *View) UnlockedBy(name string) []string {
+	var out []string
+	for _, st := range v.Steps {
+		if st.Open() && len(st.WaitingOn) == 1 && st.WaitingOn[0] == name {
+			out = append(out, st.Name)
+		}
+	}
+	return out
 }
 
 // Day returns midnight UTC of t's calendar date in t's own location, the
@@ -238,6 +262,28 @@ func Build(g *skills.Graph, s *State, now time.Time) (*View, error) {
 	if v.Next != nil {
 		m := plan.NewMission(v.Next.Step, v.Next.Minutes, s.MinutesPerDay)
 		v.Mission = &m
+	}
+	practised := make(map[string]bool, len(s.Days))
+	for _, d := range s.Days {
+		practised[d] = true
+	}
+	for i := 6; i >= 0; i-- {
+		d := today.AddDate(0, 0, -i)
+		mark := DayMark{Date: d, Done: practised[d.Format(DateLayout)], Today: i == 0}
+		if mark.Done {
+			v.WeekDone++
+		}
+		v.Week = append(v.Week, mark)
+	}
+	v.DoneToday = practised[today.Format(DateLayout)]
+	// The run counts back from today, or from yesterday while today is still
+	// open, so it never reads zero just because today has not happened yet.
+	d := today
+	if !v.DoneToday {
+		d = d.AddDate(0, 0, -1)
+	}
+	for ; practised[d.Format(DateLayout)]; d = d.AddDate(0, 0, -1) {
+		v.Run++
 	}
 	if v.HoursLeft > 0 {
 		last := max(s.LastSession, s.MissedAcked)
@@ -462,6 +508,21 @@ func (s *State) LogSession(v *View, skill skills.ID, minutes int, now time.Time)
 	}
 	p.Updated = now
 	s.LastSession = v.Today.Format(DateLayout)
+	if n := len(s.Days); n == 0 || s.Days[n-1] != s.LastSession {
+		s.Days = append(s.Days, s.LastSession)
+		s.Days = s.Days[max(len(s.Days)-90, 0):] // the rhythm strip only looks back a week
+	}
+	return nil
+}
+
+// SetCue records when the learner plans to practise ("after my first coffee").
+// A plan tied to a moment of the day is easier to keep than a bare intention.
+func (s *State) SetCue(cue string) error {
+	cue = strings.TrimSpace(cue)
+	if len(cue) > 80 {
+		return invalid("the cue is limited to 80 characters")
+	}
+	s.Cue = cue
 	return nil
 }
 

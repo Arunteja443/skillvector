@@ -1,29 +1,48 @@
 {{define "content"}}
 {{if not .L.Goal.Targets}}
-<p class="empty">No goal yet. <a href="/l/{{.L.ID}}/profile">Add your skills and pick a goal</a> to get a path.</p>
+<header class="pagehead">
+  <h1>Welcome, {{.L.Name}}</h1>
+  <p class="sub">No goal yet. Two short steps and you have a path.</p>
+</header>
+<ol class="ahead setup">
+  <li class="{{if .L.Claims}}completed{{else}}next{{end}}"><a href="/l/{{.L.ID}}/profile#your-skills">Add the skills you already have</a>
+    <small>{{if .L.Claims}}{{len .L.Claims}} added. Add more any time.{{else}}Even the ones that seem unrelated: that is where your head start comes from.{{end}}</small></li>
+  <li class="{{if .L.Claims}}next{{end}}"><a href="/l/{{.L.ID}}/profile#your-goal">Pick where you want to go</a>
+    <small>A role, a stack, or a project of your own.</small></li>
+  <li class="locked"><a href="/l/{{.L.ID}}/profile">Get your path and a first mission</a>
+    <small>Worked out from the two answers above: what to skip, what carries over, what to learn first.</small></li>
+</ol>
 {{else}}
-<p class="eyebrow">{{if .L.Role}}{{.L.Role}} → {{end}}{{.L.Goal.Kind}} goal</p>
-<h1>{{.L.Goal.Name}}</h1>
+<header class="pagehead">
+  <h1>{{.L.Goal.Name}}</h1>
+  <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
+</header>
 
-<dl class="kpis">
-  <div><dt>Already covered</dt><dd>{{pct .V.Analysis.KnownShare}}%</dd><small>of the goal, from what you know</small></div>
-  <div><dt>Time saved</dt><dd>{{hrs .V.Analysis.HoursSaved}} h</dd><small>versus starting from zero</small></div>
-  <div><dt>Left to learn</dt><dd>{{hrs .V.HoursLeft}} h</dd><small>{{.V.Schedule.Sessions}} sessions of {{.L.MinutesPerDay}} min</small></div>
-  <div><dt>Estimated finish</dt><dd>{{.V.Schedule.Finish.Format "2 Jan"}}</dd><small>an estimate, not a promise</small></div>
-</dl>
-<label class="progress">Progress: {{.V.Done}} of {{len .V.Steps}} steps, {{.V.Percent}}% of the effort
-  <progress value="{{.V.Percent}}" max="100">{{.V.Percent}}%</progress>
-</label>
+<section class="route" aria-label="Distance to the goal">
+  <div class="route-ends"><span>Starting from zero</span><span>{{.L.Goal.Name}}</span></div>
+  <svg class="route-bar" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{pct .V.Analysis.KnownShare}}% already covered by what you know, {{.V.Percent}}% of the rest done here">
+    <rect class="track" width="100" height="4"/>
+    <rect class="done" x="{{pct .V.Analysis.KnownShare}}" width="{{doneShare .V}}" height="4"/>
+    <rect class="saved" width="{{pct .V.Analysis.KnownShare}}" height="4"/>
+    <rect class="gap" x="{{pct .V.Analysis.KnownShare}}" width=".5" height="4"/>
+  </svg>
+  <dl class="facts">
+    <div class="saved"><dt>Already covered</dt><dd>{{pct .V.Analysis.KnownShare}}%</dd><small>{{hrs .V.Analysis.HoursSaved}} h saved by what you know</small></div>
+    <div class="done"><dt>Done here</dt><dd>{{.V.Done}} of {{len .V.Steps}}</dd><small>steps, {{.V.Percent}}% of the effort</small></div>
+    <div class="left"><dt>Left to learn</dt><dd>{{hrs .V.HoursLeft}} h</dd><small>{{.V.Schedule.Sessions}} sessions of {{.L.MinutesPerDay}} min</small></div>
+    <div><dt>Estimated finish</dt><dd>{{.V.Schedule.Finish.Format "2 Jan"}}</dd><small>an estimate, not a promise</small></div>
+  </dl>
+</section>
 
 {{if .V.MissedDays}}
-<section class="card warn">
+<section class="notice warn">
   <h2>You missed {{.V.MissedDays}} day{{if gt .V.MissedDays 1}}s{{end}}. Nothing is lost.</h2>
   <p>Completed steps and logged minutes are kept. At {{.L.MinutesPerDay}} min a day the finish moves {{.V.Slip}} day{{if ne .V.Slip 1}}s{{end}} to {{day .V.Schedule.Finish}}.</p>
   <div class="row">
     <form method="post" action="/l/{{.L.ID}}/missed"><button class="primary">Keep my pace, accept the new date</button></form>
-    <form method="post" action="/l/{{.L.ID}}/change" class="inline">
+    <form method="post" action="/l/{{.L.ID}}/change" class="row">
       <input type="hidden" name="op" value="set_minutes">
-      <label>or catch up with <input type="number" name="minutes" min="5" max="600" value="{{if .V.CatchUp}}{{.V.CatchUp}}{{else}}{{.L.MinutesPerDay}}{{end}}"> min a day</label>
+      <label class="inline">or catch up with <input type="number" name="minutes" min="5" max="600" value="{{if .V.CatchUp}}{{.V.CatchUp}}{{else}}{{.L.MinutesPerDay}}{{end}}"> min a day</label>
       <button>Change pace</button>
     </form>
   </div>
@@ -31,7 +50,7 @@
 {{end}}
 
 {{if and .L.Deadline (not .V.Schedule.OnTrack)}}
-<section class="card warn">
+<section class="notice warn">
   <h2>This pace misses your target date of {{.L.Deadline}}.</h2>
   <p>You would need about {{.V.Schedule.MinutesNeeded}} min a day. You can raise the pace, or switch to a lighter strategy on the path page.</p>
   <form method="post" action="/l/{{.L.ID}}/change">
@@ -43,53 +62,90 @@
 
 {{template "proposals" .}}
 
-{{with .V.Mission}}
-<section class="card mission">
-  <p class="eyebrow">Today's mission · {{.Minutes}} minutes · {{.Phase}}</p>
-  <h2>{{.Name}}</h2>
-  <p>{{.Task}}</p>
-  <p class="muted">Session {{.Session}} of about {{.Sessions}} for this step.</p>
-  <div class="row">
-    <form method="post" action="/l/{{$.L.ID}}/session" class="inline">
-      <input type="hidden" name="skill" value="{{num .Skill}}"><input type="hidden" name="minutes" value="{{.Minutes}}">
-      <button class="primary">Done — log {{.Minutes}} minutes</button>
-    </form>
-    <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">Open the step</a>
-  </div>
-</section>
-{{else}}
-  {{if .V.Steps}}<p class="empty">{{if .V.HoursLeft}}Every remaining step is blocked or waiting. <a href="/l/{{.L.ID}}/path">Review the path</a>.{{else}}Path complete. Set a new goal on the profile page; what you finished stays finished.{{end}}</p>
-  {{else}}<p class="empty">You already cover this goal. Pick a more ambitious one, or switch to the deep strategy on the path page.</p>{{end}}
-{{end}}
-
-{{range .V.Blockers}}
-<p class="flash warn">Blocked: <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a> — {{.Reason}}</p>
-{{end}}
-
-<section class="split">
+<div class="today">
   <div>
-    <h2>Time per day</h2>
-    <form method="post" action="/l/{{.L.ID}}/change" class="inline">
-      <input type="hidden" name="op" value="set_minutes">
-      <select name="minutes" aria-label="Minutes per day">
-        {{$m := .L.MinutesPerDay}}{{if and (ne $m 10) (ne $m 20) (ne $m 30) (ne $m 60)}}<option value="{{$m}}" selected>{{$m}} minutes</option>{{end}}
-        <option value="10" {{if eq .L.MinutesPerDay 10}}selected{{end}}>10 minutes</option>
-        <option value="20" {{if eq .L.MinutesPerDay 20}}selected{{end}}>20 minutes</option>
-        <option value="30" {{if eq .L.MinutesPerDay 30}}selected{{end}}>30 minutes</option>
-        <option value="60" {{if eq .L.MinutesPerDay 60}}selected{{end}}>60 minutes</option>
-      </select>
-      <button>Replan</button>
-    </form>
-    <p class="muted">Missions are cut to fit. The path is re-timed; nothing you did is lost.</p>
+    {{with .V.Mission}}
+    <section class="mission">
+      {{if $.V.DoneToday}}<p class="donetoday"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today's session is logged. Anything more is a bonus.</p>{{end}}
+      <h2>{{.Name}}</h2>
+      <p class="meta">Today's mission · {{.Minutes}} minutes · session {{.Session}}</p>
+      <ol class="phases" aria-label="Where this session sits in the step">
+        <li class="{{if eq .Phase "Orient"}}now{{else}}done{{end}}">Orient</li>
+        <li class="{{if eq .Phase "Build"}}now{{else if eq .Phase "Verify"}}done{{end}}">Build</li>
+        <li class="{{if eq .Phase "Verify"}}now{{end}}">Verify</li>
+      </ol>
+      <p>{{.Task}}</p>
+      <p class="muted">{{if .ToNext}}About {{.ToNext}} more session{{if ne .ToNext 1}}s{{end}} until the {{.NextPhase}} phase.{{else}}Last phase: check your work, then mark the step complete.{{end}}
+        {{with $.V.UnlockedBy .Name}}Finishing {{$.V.Mission.Name}} unlocks {{range $i, $n := .}}{{if $i}} and {{end}}{{$n}}{{end}}.{{end}}</p>
+      <div class="row">
+        <form method="post" action="/l/{{$.L.ID}}/session" class="row">
+          <input type="hidden" name="skill" value="{{num .Skill}}"><input type="hidden" name="minutes" value="{{.Minutes}}">
+          <button class="primary"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Done — log {{.Minutes}} minutes</button>
+        </form>
+        {{if gt .Minutes 5}}
+        <form method="post" action="/l/{{$.L.ID}}/session">
+          <input type="hidden" name="skill" value="{{num .Skill}}"><input type="hidden" name="minutes" value="5">
+          <button title="A short session still counts and keeps your rhythm">Short on time — log 5</button>
+        </form>
+        {{end}}
+        <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">Open the step</a>
+      </div>
+      <form method="post" action="/l/{{$.L.ID}}/cue" class="cue">
+        <label for="cue">When will you do it?</label>
+        <span>After <input id="cue" name="cue" value="{{$.L.Cue}}" maxlength="80" placeholder="my first coffee" autocomplete="off"> I will do my {{.Minutes}} minutes.</span>
+        <button class="quiet">{{if $.L.Cue}}Change{{else}}Save{{end}}</button>
+      </form>
+    </section>
+    {{else}}
+      {{if .V.Steps}}<p class="empty">{{if .V.HoursLeft}}Every remaining step is blocked or waiting. <a href="/l/{{.L.ID}}/path">Review the path</a>.{{else}}Path complete. Set a new goal on the profile page; what you finished stays finished.{{end}}</p>
+      {{else}}<p class="empty">You already cover this goal. Pick a more ambitious one, or switch to the deep strategy on the path page.</p>{{end}}
+    {{end}}
+
+    {{range .V.Blockers}}
+    <p class="flash warn">Blocked: <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a> — {{.Reason}}</p>
+    {{end}}
+
+    <section class="pace">
+      <h2>Time per day</h2>
+      <form method="post" action="/l/{{.L.ID}}/change" class="row">
+        <input type="hidden" name="op" value="set_minutes">
+        <select name="minutes" aria-label="Minutes per day">
+          {{$m := .L.MinutesPerDay}}{{if and (ne $m 10) (ne $m 20) (ne $m 30) (ne $m 60)}}<option value="{{$m}}" selected>{{$m}} minutes</option>{{end}}
+          <option value="10" {{if eq .L.MinutesPerDay 10}}selected{{end}}>10 minutes</option>
+          <option value="20" {{if eq .L.MinutesPerDay 20}}selected{{end}}>20 minutes</option>
+          <option value="30" {{if eq .L.MinutesPerDay 30}}selected{{end}}>30 minutes</option>
+          <option value="60" {{if eq .L.MinutesPerDay 60}}selected{{end}}>60 minutes</option>
+        </select>
+        <button>Replan</button>
+      </form>
+      <p class="muted">Missions are cut to fit. The path is re-timed; nothing you did is lost.</p>
+    </section>
   </div>
-  <div>
+
+  <aside>
+    <h2>Your rhythm</h2>
+    <ol class="week" aria-label="Practice in the last seven days">
+      {{range .V.Week}}<li class="{{if .Done}}done{{end}} {{if .Today}}now{{end}}"><span class="sr">{{if .Done}}Practised{{else}}No session{{end}} on </span>{{.Date.Format "Mon"}}</li>{{end}}
+    </ol>
+    <p class="muted">{{if .V.WeekDone}}{{.V.WeekDone}} of the last 7 days{{if ge .V.Run 2}} · {{.V.Run}} days in a row{{end}}.{{else}}Your first session starts the record.{{end}}{{if and .V.Mission (not .V.DoneToday)}} Today is still open.{{end}}</p>
+    {{if .V.Steps}}
+    <h2>The road ahead</h2>
+    <ol class="ahead">
+      {{range .V.Steps}}
+      <li class="{{.Status}} {{if .Locked}}locked{{end}} {{if and $.V.Next (eq $.V.Next.Skill .Skill)}}next{{end}}">
+        <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a>
+        <small class="num">{{if .Open}}{{if .Locked}}waits for {{index .WaitingOn 0}}{{else}}{{hrs .HoursLeft}} h left{{end}}{{else}}{{label .Status}}{{end}}</small>
+      </li>
+      {{end}}
+    </ol>
+    {{end}}
     <h2>Last plan change</h2>
     {{with lastVersion .L.Versions}}
     <p><b>v{{.N}}</b> · {{.Cause}}</p>
     <ul class="tight">{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
     {{else}}<p class="muted">No plan recorded yet.</p>{{end}}
     <a href="/l/{{.L.ID}}/history">Full history</a>
-  </div>
-</section>
+  </aside>
+</div>
 {{end}}
 {{end}}

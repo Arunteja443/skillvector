@@ -470,6 +470,11 @@ type Mission struct {
 	Minutes  int
 	Phase    string
 	Task     string
+	// NextPhase and ToNext give a nearer milestone than the end of the step:
+	// the phase that follows and the sessions left until it. Empty and 0 in
+	// the last phase.
+	NextPhase string
+	ToNext    int
 }
 
 // NewMission sizes the next session of a step to the learner's daily budget.
@@ -484,15 +489,21 @@ func NewMission(s Step, minutesDone, minutesPerDay int) Mission {
 		m.Minutes = min(per, left)
 	}
 	m.Session = min(minutesDone/per+1, m.Sessions)
+	until := func(share float64, phase string) {
+		m.NextPhase = phase
+		m.ToNext = max(int(math.Ceil((share*float64(total)-float64(minutesDone))/float64(per))), 1)
+	}
 	switch share := float64(minutesDone) / float64(total); {
 	case share < 0.25:
 		m.Phase = "Orient"
+		until(0.25, "Build")
 		m.Task = "Skim the official introduction and write down the five concepts you will need."
 		if s.Transfer != "" {
 			m.Task = "Map it onto what you know. " + s.Transfer
 		}
 	case share < 0.8:
 		m.Phase = "Build"
+		until(0.8, "Verify")
 		m.Task = s.Exercise
 	default:
 		m.Phase = "Verify"

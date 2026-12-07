@@ -424,3 +424,34 @@ func TestHistoryRecordsGoalStrategyAndDeadline(t *testing.T) {
 		t.Errorf("strategy change: %q", last())
 	}
 }
+
+// The rhythm strip rewards practice without punishing a gap: a missed day
+// lowers the week count but there is never a "broken streak" to show.
+func TestPracticeRhythm(t *testing.T) {
+	f := newFixture(t, "go-backend")
+	for _, offset := range []int{0, 1, 1, 3} { // two sessions on day 1, none on day 2
+		now := day0.AddDate(0, 0, offset)
+		v := f.view(now)
+		if err := f.s.LogSession(v, v.Next.Skill, 20, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v := f.view(day0.AddDate(0, 0, 3))
+	if v.WeekDone != 3 || v.Run != 1 || !v.DoneToday {
+		t.Errorf("day 3: %d days this week, run %d, done today %v; want 3, 1, true", v.WeekDone, v.Run, v.DoneToday)
+	}
+	next := f.view(day0.AddDate(0, 0, 4)) // today still open: yesterday's run stands
+	if next.Run != 1 || next.DoneToday || len(next.Week) != 7 || !next.Week[6].Today {
+		t.Errorf("day 4: run %d, done today %v, week %v", next.Run, next.DoneToday, next.Week)
+	}
+	if err := f.s.SetCue(strings.Repeat("x", 81)); !errors.Is(err, ErrInvalid) {
+		t.Errorf("over-long cue: err = %v; want invalid", err)
+	}
+}
+
+func TestCompletingAStepNamesWhatItUnlocks(t *testing.T) {
+	v := newFixture(t, "go-backend").view(day0)
+	if got := v.UnlockedBy("Linux"); len(got) != 1 || got[0] != "Docker" {
+		t.Errorf("UnlockedBy(Linux) = %v; want [Docker]", got)
+	}
+}

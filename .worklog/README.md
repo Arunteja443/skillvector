@@ -127,6 +127,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `3bc9a73`, `5369ac4`
 - **Looking back:** the review was worth more than another feature. It could only read the code, not run it, and still found real defects my own tests had not looked for; my first fix for the quiz race was itself wrong (it compared timestamps) and the new test caught it. I would run the second agent after the first vertical slice next time, not at the end.
 
+### D8. Motivation comes from honest feedback, not from points
+
+- **When:** day 4
+- **Area:** UI, progress check
+- **Context:** the first interface was correct but flat: four number cards and a wall of steps. I wanted a learner to see the next step at once and to come back tomorrow. I asked Claude Code to research what actually supports that before changing anything.
+- **Options considered:** points, badges and a streak counter (the usual set); a streak with a "freeze"; no gamification at all; feedback built only from real plan data.
+- **Choice:** real data only. A route bar shows prior knowledge as distance already covered. Each mission shows its phase and the sessions left to the next one. A seven-day rhythm strip counts days practised and never shows a broken streak. The learner can tie practice to a moment of the day ("after my first coffee") and can log five minutes on a bad day. Messages after an action name what it changed or unlocked.
+- **Why:** the sources were uneven and I weighted them that way. Endowed progress, goal gradient and if-then plans rest on published studies; one consumer study found that showing people a broken streak makes them less likely to continue; the evidence for badges is mixed, and most "UX trend" articles are vendor opinion. So I kept what had support and fitted a tool for working developers. Trade-off: less playful than a learning game, and none of it is tested with real users.
+- **Agent's role:** Claude Code did the research, proposed the set and built it. I asked twice for a different emphasis (first looks, then keeping the learner going). It also kept the strict Content-Security-Policy when its first version needed inline styles, and redrew those parts with SVG attributes and `<progress>` instead.
+- **Commits:** see `git log --grep "Decision: D8"`
+- **Looking back:** the redesign found a real usability bug I would have shipped: "session 1 of about 84" on the first screen, which is accurate and discouraging. Showing the nearer milestone is the same data, better chosen.
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

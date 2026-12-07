@@ -1,17 +1,23 @@
 {{define "content"}}
-<h1>Plan history</h1>
-<p>The plan is recalculated whenever your skills, goal, pace or scope change. Each recalculation that changes it is recorded here with the reason. Progress is stored per skill, so it carries across every version. Completing a step or logging a session is progress, not a plan change, so it shows on the Path page and not here.</p>
+<header class="pagehead">
+  <h1>Plan history</h1>
+  <p class="sub">The plan is recalculated whenever your skills, goal, pace or scope change. Each recalculation that changes it is recorded here with the reason. Progress is stored per skill, so it carries across every version. Completing a step or logging a session is progress, not a plan change, so it shows on the Path page and not here.</p>
+</header>
+<ol class="steps versions">
 {{range reverse .L.Versions}}
-<article class="card version">
-  <p class="eyebrow">v{{.N}} · {{stamp .At}}</p>
-  <h2>{{.Cause}}</h2>
-  <ul class="tight">{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
-  <p class="muted num">{{len .Steps}} steps · {{hrs .Hours}} h left · {{.Pace}} min/day · projected finish {{.Finish}}</p>
-  <details><summary>Steps in this version</summary>
-    <ol>{{range .Steps}}<li>{{.Name}} → {{.Level}} · {{hrs .Hours}} h{{if .Skipped}} · skipped{{end}}</li>{{end}}</ol>
-  </details>
-</article>
+<li class="step version">
+  <span class="n">v{{.N}}</span>
+  <div>
+    <h2>{{.Cause}}</h2>
+    <p class="meta num">{{stamp .At}} · {{len .Steps}} steps · {{hrs .Hours}} h left · {{.Pace}} min/day · projected finish {{.Finish}}</p>
+    <ul class="tight">{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
+    <details class="more"><summary>Steps in this version</summary>
+      <ol>{{range .Steps}}<li>{{.Name}} → {{.Level}} · {{hrs .Hours}} h{{if .Skipped}} · skipped{{end}}</li>{{end}}</ol>
+    </details>
+  </div>
+</li>
 {{else}}
-<p class="empty">No plan versions yet. They appear once you set a goal.</p>
+<li class="empty">No plan versions yet. They appear once you set a goal.</li>
 {{end}}
+</ol>
 {{end}}

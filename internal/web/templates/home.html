@@ -1,31 +1,37 @@
 {{define "content"}}
 <section class="hero">
-  <h1>What you already know is a head start.</h1>
-  <p>Tell SkillVector your skills and where you want to go. It works out what you can skip, what carries over from another stack, and the shortest ordered path through the rest.</p>
-  <div class="row">
-    <form method="post" action="/learners" class="inline">
-      <label class="sr" for="name">Your name</label>
-      <input id="name" name="name" placeholder="Your name" required maxlength="80" autocomplete="off">
-      <button class="primary">Start a profile</button>
-    </form>
-    <form method="post" action="/demo"><button>Load a demo learner</button></form>
+  <div>
+    <h1>What you already know is a head start.</h1>
+    <p>Tell SkillVector your skills and where you want to go. It works out what you can skip, what carries over from another stack, and the shortest ordered path through the rest.</p>
+    <div class="row">
+      <form method="post" action="/learners" class="row">
+        <label class="sr" for="name">Your name</label>
+        <input id="name" name="name" placeholder="Your name" required maxlength="80" autocomplete="off">
+        <button class="primary">Start a profile</button>
+      </form>
+      <form method="post" action="/demo"><button>Load a demo learner</button></form>
+    </div>
   </div>
+  <figure class="sample" aria-label="Example: a senior Python developer moving to Go backend">
+    <figcaption>Example · Senior Python developer → Go backend engineer</figcaption>
+    <svg class="route-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="4"/><rect class="saved" width="45" height="4"/><rect class="gap" x="45" width=".5" height="4"/></svg>
+    <ul>
+      <li><span class="verdict skip">skip</span> REST API, PostgreSQL, SQL <small>already at the level the goal needs</small></li>
+      <li><span class="verdict adapt">adapt</span> Golang <small>30% carries over from Python</small></li>
+      <li><span class="verdict learn">learn</span> Linux, then Docker <small>prerequisites first</small></li>
+    </ul>
+  </figure>
 </section>
 {{if .Learners}}
 <h2>Learners on this machine</h2>
-<table>
-  <thead><tr><th>Name</th><th>Role</th><th>Goal</th><th></th></tr></thead>
-  <tbody>
+<ul class="learners">
   {{range .Learners}}
-  <tr>
-    <td><a href="/l/{{.ID}}">{{.Name}}</a></td>
-    <td>{{.Role}}</td>
-    <td>{{if .Goal.Name}}{{.Goal.Name}}{{else}}<span class="muted">not set</span>{{end}}</td>
-    <td class="right"><form method="post" action="/l/{{.ID}}/delete"><button class="quiet">Delete</button></form></td>
-  </tr>
+  <li>
+    <a href="/l/{{.ID}}"><b>{{.Name}}</b><span>{{if .Role}}{{.Role}}{{else}}No role yet{{end}}</span><span>{{if .Goal.Name}}{{.Goal.Name}}{{else}}Goal not set{{end}}</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <form method="post" action="/l/{{.ID}}/delete"><button class="quiet" aria-label="Delete {{.Name}}">Delete</button></form>
+  </li>
   {{end}}
-  </tbody>
-</table>
+</ul>
 {{else}}
 <p class="empty">No learners yet. Start a profile, or load the demo learner: a senior Python developer who wants to become a Go backend engineer.</p>
 {{end}}

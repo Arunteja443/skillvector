@@ -79,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /l/{id}/change", s.handle(s.applyChange))
 	mux.HandleFunc("POST /l/{id}/status", s.handle(s.setStatus))
 	mux.HandleFunc("POST /l/{id}/session", s.handle(s.logSession))
+	mux.HandleFunc("POST /l/{id}/cue", s.handle(s.saveCue))
 	mux.HandleFunc("POST /l/{id}/missed", s.handle(s.ackMissed))
 	mux.HandleFunc("POST /l/{id}/agent", s.handle(s.ask))
 	mux.HandleFunc("POST /l/{id}/proposals/{pid}", s.handle(s.decide))
@@ -418,19 +419,49 @@ func (s *Server) setStatus(w http.ResponseWriter, r *http.Request) error {
 	status := learner.StepStatus(r.FormValue("status"))
 	var msg string
 	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
-		msg = fmt.Sprintf("%s: %s.", v.Graph.Name(skills.ID(id)), statusLabel(status))
-		return strings.TrimSuffix(msg, "."), st.SetStatus(v, skills.ID(id), status, r.FormValue("reason"), s.now())
+		name := v.Graph.Name(skills.ID(id))
+		msg = fmt.Sprintf("%s: %s.", name, statusLabel(status))
+		cause := strings.TrimSuffix(msg, ".")
+		if open := v.UnlockedBy(name); status == learner.Completed && len(open) > 0 {
+			msg += " That unlocks " + strings.Join(open, " and ") + "."
+		}
+		return cause, st.SetStatus(v, skills.ID(id), status, r.FormValue("reason"), s.now())
 	})
 	return s.back(w, r, "path", msg, err)
+}
+
+func (s *Server) saveCue(w http.ResponseWriter, r *http.Request) error {
+	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
+		return "Practice cue changed", st.SetCue(r.FormValue("cue"))
+	})
+	return s.back(w, r, "", "Saved. A plan tied to a moment of your day is easier to keep.", err)
 }
 
 func (s *Server) logSession(w http.ResponseWriter, r *http.Request) error {
 	minutes, _ := strconv.Atoi(r.FormValue("minutes"))
 	skill, _ := strconv.Atoi(r.FormValue("skill"))
+	msg := fmt.Sprintf("Logged %d minutes.", minutes)
 	err := s.mutate(r, func(st *learner.State, v *learner.View) (string, error) {
-		return "Session logged", st.LogSession(v, skills.ID(skill), minutes, s.now())
+		if err := st.LogSession(v, skills.ID(skill), minutes, s.now()); err != nil {
+			return "", err
+		}
+		// Say what the session changed: feedback on real progress, not a score.
+		if after, err := learner.Build(s.Graph, st, s.now()); err == nil {
+			msg += fmt.Sprintf(" You have practised on %d of the last 7 days.", after.WeekDone)
+			if m := after.Mission; m != nil && m.ToNext > 0 && m.Skill == skills.ID(skill) {
+				msg += fmt.Sprintf(" %d more session%s and %s moves from %s to %s.", m.ToNext, plural(m.ToNext), m.Name, strings.ToLower(m.Phase), strings.ToLower(m.NextPhase))
+			}
+		}
+		return "Session logged", nil
 	})
-	return s.back(w, r, "", fmt.Sprintf("Logged %d minutes. See you tomorrow.", minutes), err)
+	return s.back(w, r, "", msg, err)
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 // ackMissed records that the learner saw the slipped date and keeps the pace.
@@ -665,6 +696,11 @@ var funcs = template.FuncMap{
 		}
 		return nil
 	},
+	// doneShare is the part of the from-zero effort finished here, in percent,
+	// so the route bar can draw it next to the share prior knowledge covers.
+	"doneShare": func(v *learner.View) int {
+		return (100 - int(v.Analysis.KnownShare*100+0.5)) * v.Percent / 100
+	},
 	"verdict": func(g plan.Gap) string {
 		switch {
 		case g.Status == plan.Met:
@@ -714,8 +750,14 @@ type edge struct {
 	Supplemental   bool
 }
 
+// D is the edge as an SVG path: a curve that leaves and arrives horizontally.
+func (e edge) D() string {
+	mid := (e.X1 + e.X2) / 2
+	return fmt.Sprintf("M%d,%d C%d,%d %d,%d %d,%d", e.X1, e.Y1, mid, e.Y1, mid, e.Y2, e.X2, e.Y2)
+}
+
 func newDiagram(v *learner.View) *diagram {
-	const colW, rowH, boxW, boxH = 190, 44, 160, 30
+	const colW, rowH, boxW, boxH = 220, 46, 160, 30
 	gaps := v.Analysis.Gaps
 	if len(gaps) == 0 {
 		return nil

@@ -221,7 +221,8 @@ func TestCoreFlow(t *testing.T) {
 	// Progress: complete a step, see what is next, change the path.
 	has(t, a.post(base+"/status", "skill", a.skillID("Docker"), "status", "completed"), "finish Linux first")
 	has(t, a.post(base+"/status", "skill", a.skillID("Git"), "status", "completed"), "Git: Completed.")
-	has(t, a.post(base+"/session", "skill", a.mission(base), "minutes", "30"), "Logged 30 minutes", "Today's mission")
+	has(t, a.post(base+"/session", "skill", a.mission(base), "minutes", "30"), "Logged 30 minutes", "Today's mission", "1 of the last 7 days", "Today's session is logged")
+	has(t, a.post(base+"/cue", "cue", "my first coffee"), `value="my first coffee"`)
 	has(t, a.post(base+"/change", "op", "set_minutes", "minutes", "10"), "Change pace to 10 min/day")
 	a.post(base+"/goal", "preset", "kotlin-stack")
 	page = a.get(base + "/history")

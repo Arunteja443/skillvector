@@ -7,19 +7,37 @@
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="/">Skill<b>Vector</b></a>
+<body class="{{if .L}}app{{else}}bare{{end}}">
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-gaps" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="5" rx="1.5"/><rect x="14" y="15" width="7" height="5" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V15"/></symbol>
+  <symbol id="i-path" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H14a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5.5"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><circle cx="5.5" cy="18.5" r="2.5" fill="currentColor" stroke="none"/><path d="M8 16 19 5M11.5 5H19v7.5"/></symbol>
+</svg>
+<header class="side">
+  <a class="brand" href="/"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><span>Skill<b>Vector</b></span></a>
   {{with .L}}
   <nav aria-label="Learner">
-    <a href="/l/{{.ID}}" {{if eq $.Page "dashboard"}}aria-current="page"{{end}}>Today</a>
-    <a href="/l/{{.ID}}/profile" {{if eq $.Page "profile"}}aria-current="page"{{end}}>Profile</a>
-    <a href="/l/{{.ID}}/gaps" {{if eq $.Page "gaps"}}aria-current="page"{{end}}>Gaps</a>
-    <a href="/l/{{.ID}}/path" {{if eq $.Page "path"}}aria-current="page"{{end}}>Path</a>
-    <a href="/l/{{.ID}}/agent" {{if eq $.Page "agent"}}aria-current="page"{{end}}>Strategist{{if .Pending}} <span class="count">{{len .Pending}}</span>{{end}}</a>
-    <a href="/l/{{.ID}}/history" {{if eq $.Page "history"}}aria-current="page"{{end}}>History</a>
+    <a href="/l/{{.ID}}" {{if eq $.Page "dashboard"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-today"/></svg>Today</a>
+    <a href="/l/{{.ID}}/profile" {{if eq $.Page "profile"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-profile"/></svg>Profile</a>
+    <a href="/l/{{.ID}}/gaps" {{if eq $.Page "gaps"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-gaps"/></svg>Gaps</a>
+    <a href="/l/{{.ID}}/path" {{if eq $.Page "path"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-path"/></svg>Path</a>
+    <a href="/l/{{.ID}}/agent" {{if eq $.Page "agent"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg>Strategist{{if .Pending}} <span class="count" title="Proposals waiting for you">{{len .Pending}}</span>{{end}}</a>
+    <a href="/l/{{.ID}}/history" {{if eq $.Page "history"}}aria-current="page"{{end}}><svg class="i" aria-hidden="true"><use href="#i-history"/></svg>History</a>
   </nav>
-  <span class="who">{{.Name}}</span>
+  <div class="who">
+    <b>{{.Name}}</b>
+    {{if .Goal.Name}}<span>{{.Goal.Name}}</span>
+    {{with $.V}}<progress value="{{.Percent}}" max="100" aria-label="Path progress">{{.Percent}}%</progress><span class="num">{{.Done}} of {{len .Steps}} steps done</span>{{end}}
+    {{else}}<span>No goal yet</span>{{end}}
+  </div>
   {{end}}
 </header>
 <main>
@@ -27,47 +45,47 @@
   {{if .Msg}}<p class="flash ok" role="status">{{.Msg}}</p>{{end}}
   {{if .Fault}}<p class="flash warn" role="status">Failure simulation is on: every LLM call fails with “{{.Fault}}”. Everything else keeps working. Turn it off under Demo controls.</p>{{end}}
   {{template "content" .}}
+  <footer>
+    <p class="muted">Skills come from Proxify's official skill graph. Prerequisites marked “supplemental”, transfer credit and hours are this project's own estimates.</p>
+  </footer>
 </main>
-<footer>
-  <details {{if or .Fault .Offset}}open{{end}}>
-    <summary>Demo controls</summary>
-    <div class="row">
-      <form method="post" action="/dev/fault" class="inline">
-        <input type="hidden" name="back" value="{{.Back}}">
-        <label>LLM failure simulation
-          <select name="fault">
-            {{range .Faults}}<option value="{{.Fault}}" {{if eq .Fault $.Fault}}selected{{end}}>{{.Label}}</option>{{end}}
-          </select>
-        </label>
-        <button>Set</button>
-      </form>
-      <form method="post" action="/dev/clock" class="inline">
-        <input type="hidden" name="back" value="{{.Back}}">
-        <label>Pretend today is this many days later
-          <input type="number" name="days" min="0" max="365" value="{{.Offset}}">
-        </label>
-        <button>Set</button>
-      </form>
-      <span class="muted">Today: {{day .Now}}</span>
-    </div>
-  </details>
-  <p class="muted">Skills come from Proxify's official skill graph. Prerequisites marked “supplemental”, transfer credit and hours are this project's own estimates.</p>
-</footer>
+<details class="demo" {{if or .Fault .Offset}}open{{end}}>
+  <summary>Demo controls{{if or .Fault .Offset}} <span class="count">on</span>{{end}}</summary>
+  <form method="post" action="/dev/fault">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <label>LLM failure simulation
+      <select name="fault">
+        {{range .Faults}}<option value="{{.Fault}}" {{if eq .Fault $.Fault}}selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <button>Set</button>
+  </form>
+  <form method="post" action="/dev/clock">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <label>Pretend today is this many days later
+      <input type="number" name="days" min="0" max="365" value="{{.Offset}}">
+    </label>
+    <button>Set</button>
+  </form>
+  <p class="muted">Today: {{day .Now}}</p>
+</details>
 </body>
 </html>
 
 {{define "proposals"}}
 {{range .L.Pending}}
-<section class="card proposal" aria-label="Proposed plan revision">
-  <p class="eyebrow">Proposed by the {{.Source}} · validated by the planner · waiting for you</p>
-  <h3>{{.Reason}}</h3>
-  <ul>{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
-  <p class="muted">Effect: {{range .Preview}}{{.}} {{end}}</p>
-  <form method="post" action="/l/{{$.L.ID}}/proposals/{{.ID}}" class="inline">
+<section class="proposal" aria-label="Proposed plan revision">
+  <h2>{{.Reason}}</h2>
+  <p class="meta">Proposed by the {{.Source}} · validated by the planner · waiting for you</p>
+  <ul class="changes">{{range .Changes}}<li>{{.}}</li>{{end}}</ul>
+  <p class="effect"><b>Effect</b> {{range .Preview}}{{.}} {{end}}</p>
+  <form method="post" action="/l/{{$.L.ID}}/proposals/{{.ID}}" class="row">
     <input type="hidden" name="page" value="{{if ne $.Page "dashboard"}}{{$.Page}}{{end}}">
-    <button name="decision" value="apply" class="primary">Apply</button>
+    <button name="decision" value="apply" class="primary"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Apply</button>
     <button name="decision" value="reject">Reject</button>
   </form>
 </section>
 {{end}}
 {{end}}
+
+{{define "level"}}<span class="lvl f{{num .From}} t{{num .Required}}" aria-hidden="true"></span>{{end}}

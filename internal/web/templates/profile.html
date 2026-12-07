@@ -1,6 +1,6 @@
 {{define "content"}}
-<h1>Profile</h1>
-<section class="card">
+<header class="pagehead"><h1>Profile</h1><p class="sub">What you know, how much time you have, and where you want to go. Everything else is worked out from this.</p></header>
+<section class="panel">
   <h2>About you</h2>
   <form method="post" action="/l/{{.L.ID}}/profile" class="grid">
     <label>Name <input name="name" value="{{.L.Name}}" required maxlength="80"></label>
@@ -27,11 +27,11 @@
   </form>
 </section>
 
-<section class="card">
+<section class="panel" id="your-skills">
   <h2>Your skills</h2>
   <p class="muted">Levels are your own estimate. A level you have held for a short time is counted lower until you show otherwise: under 6 months counts as Aware, under 18 months as Working, under 3 years as Proficient.</p>
   {{if .L.Claims}}
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th>Counted as</th><th></th></tr></thead>
     <tbody>
     {{range $c := .L.Claims}}
@@ -55,7 +55,7 @@
     </tr>
     {{end}}
     </tbody>
-  </table>
+  </table></div>
   {{else}}<p class="empty">No skills yet. Add what you work with today, even if it seems unrelated to your goal — that is where transfer credit comes from.</p>{{end}}
   <form method="post" action="/l/{{.L.ID}}/claims" class="inline add">
     <label>Add a skill <input name="skill" list="skills" required maxlength="60" placeholder="Python, k8s, Postgres…" autocomplete="off"></label>
@@ -67,7 +67,7 @@
   <datalist id="skills">{{range .Skills}}<option value="{{.Name}}">{{end}}</datalist>
 </section>
 
-<section class="card">
+<section class="panel" id="your-goal">
   <h2>Your goal</h2>
   {{if .L.Goal.Name}}<p>Current {{.L.Goal.Kind}} goal: <b>{{.L.Goal.Name}}</b> —
     {{range $i, $t := .L.Goal.Targets}}{{if $i}}, {{end}}{{$.V.Graph.Name $t.Skill}} ({{$t.Level}}){{end}}.
