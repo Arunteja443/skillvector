@@ -163,6 +163,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** see `git log --grep "Decision: D10"`
 - **Looking back:** ranking goals by head start turned out to be the most interesting screen: it shows the product's idea before the learner has committed to anything.
 
+### D11. The sky is the app, not a picture in it
+
+- **When:** day 4
+- **Area:** UI
+- **Context:** even with the 3D map and the guided start, I still found it basic. My note to the agent: it is not about transitions, it is the whole journey; people should want to see what comes next.
+- **Options considered:** more effects on the same pages; a single-page app with a client router; keep server-rendered pages but give them one continuous world.
+- **Choice:** the last. The sky fills the screen behind every page and the camera position is carried from page to page, so navigating is a flight to another place in the same space: Today sits at your next star, Path pulls back to the whole route. Pointing at a step, a table row or a goal card flies the camera there or draws the road before you choose it. A finished step flares, the strategist's tool calls are replayed on the stars it looked at, and each screen names what the next one opens.
+- **Why:** continuity is what makes it feel like a journey, and it costs no router and no client state beyond one camera pose in session storage. Every page still works as plain HTML. Trade-off: one dark theme only, and a full-screen canvas redraws every frame, which is fine for 100 stars on a laptop and untested on low-end phones.
+- **Agent's role:** Claude Code proposed the "one world" idea after I rejected three more conventional rounds, and built it. I supplied the standard it had to meet, not the design.
+- **Commits:** see `git log --grep "Decision: D11"`
+- **Looking back:** I should have said "journey, not screens" on the first round; the agent optimised what I asked for each time.
+
 ## Anything else
 
 - This repository was started on day 4. Days 1-3 went into a Kotlin attempt that I dropped; no code from it is used here.

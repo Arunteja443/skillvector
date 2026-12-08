@@ -22,6 +22,14 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-mark" viewBox="0 0 24 24"><circle cx="5.5" cy="18.5" r="2.5" fill="currentColor" stroke="none"/><path d="M8 16 19 5M11.5 5H19v7.5"/></symbol>
 </svg>
+{{if .Stars}}
+<figure class="sky" data-view="{{.Page}}"{{if .L}} data-peek="/l/{{.L.ID}}/peek"{{end}} aria-label="{{if .L}}Your skills and learning path as a map of stars{{else}}Example: a senior Python developer moving to Go backend{{end}}">
+  <canvas aria-hidden="true"></canvas>
+  <ol class="stars" hidden>{{range .Stars}}<li data-id="{{.ID}}" data-parent="{{.Parent}}" data-state="{{.State}}" data-step="{{.Step}}" data-progress="{{.Progress}}">{{.Name}}</li>{{end}}</ol>
+  <figcaption>Every star is a skill in Proxify's graph · green: yours · blue: your path · drag the sky{{if .L}} · click a star{{end}}</figcaption>
+</figure>
+<aside class="peek" hidden aria-live="polite"></aside>
+{{end}}
 <header class="side">
   <a class="brand" href="/"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><span>Skill<b>Vector</b></span></a>
   {{with .L}}
@@ -90,12 +98,6 @@
 {{end}}
 
 {{define "level"}}<span class="lvl f{{num .From}} t{{num .Required}}" aria-hidden="true"></span>{{end}}
-
-{{define "space"}}
-<canvas aria-hidden="true"></canvas>
-<ol class="stars" hidden>{{range .Stars}}<li data-id="{{.ID}}" data-parent="{{.Parent}}" data-state="{{.State}}" data-step="{{.Step}}">{{.Name}}</li>{{end}}</ol>
-<figcaption><span class="key have">you have it</span><span class="key learn">on your path</span><span class="key next">next</span><span>Every star is a skill in Proxify's graph. Drag to turn it{{if eq .Page "dashboard"}}, click any star to see what it would take{{end}}.</span></figcaption>
-{{end}}
 
 {{define "peek"}}
 <h3>{{.Name}}</h3>

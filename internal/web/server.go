@@ -247,15 +247,11 @@ func (s *Server) page(name string) func(http.ResponseWriter, *http.Request) erro
 			http.Redirect(w, r, "/l/"+st.ID+"/start", http.StatusSeeOther)
 			return nil
 		}
-		d := pageData{Page: name, L: st, V: v, Goals: s.Graph.Goals(), Skills: v.Graph.All()}
+		d := pageData{Page: name, L: st, V: v, Goals: s.Graph.Goals(), Skills: v.Graph.All(), Stars: newStars(v.Graph, v)}
 		switch name {
 		case "start":
-			d.Stars = newStars(v.Graph, v)
 			d.Destinations = s.destinations(st)
-		case "dashboard":
-			d.Stars = newStars(v.Graph, v)
-			fallthrough
-		case "path":
+		case "dashboard", "path":
 			d.Options = v.Compare(s.Graph)
 		case "gaps":
 			d.Diagram = newDiagram(v)
@@ -791,6 +787,7 @@ type destination struct {
 	Hours   float64
 	Steps   int
 	Finish  time.Time
+	Route   string // the open steps in order, as star ids, for the preview in the sky
 }
 
 // destinations ranks the preset goals by how much of each the learner
@@ -807,11 +804,14 @@ func (s *Server) destinations(st *learner.State) []destination {
 			continue
 		}
 		d := destination{Goal: g, Covered: v.Analysis.KnownShare, Hours: v.HoursLeft, Finish: v.Schedule.Finish}
+		var ids []string
 		for _, step := range v.Steps {
 			if step.Open() {
 				d.Steps++
+				ids = append(ids, strconv.Itoa(int(step.Skill)))
 			}
 		}
+		d.Route = strings.Join(ids, ",")
 		out = append(out, d)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Covered > out[j].Covered })
@@ -869,12 +869,13 @@ type star struct {
 	Name       string
 	State      string // "", have, learn, next or done
 	Step       int    // position in the learning path, 0 if it is not a step
+	Progress   int    // percent of an open step already logged
 }
 
 // newStars marks every skill in the graph with what it means to the learner.
 // With no learner it shows the example the home page describes in words.
 func newStars(g *skills.Graph, v *learner.View) []star {
-	state, step := map[skills.ID]string{}, map[skills.ID]int{}
+	state, step, progress := map[skills.ID]string{}, map[skills.ID]int{}, map[skills.ID]int{}
 	if v == nil {
 		for _, name := range []string{"Python", "Django", "REST API", "PostgreSQL", "SQL"} {
 			if id, ok := g.Resolve(name); ok {
@@ -902,6 +903,9 @@ func newStars(g *skills.Graph, v *learner.View) []star {
 		}
 		for _, s := range v.Steps {
 			step[s.Skill] = s.N
+			if s.Open() && s.Hours > 0 {
+				progress[s.Skill] = min(int(float64(s.Minutes)/(s.Hours*60)*100), 100)
+			}
 			switch {
 			case !s.Open():
 				state[s.Skill] = "done"
@@ -915,7 +919,7 @@ func newStars(g *skills.Graph, v *learner.View) []star {
 	all := g.All()
 	out := make([]star, len(all))
 	for i, sk := range all {
-		out[i] = star{ID: int(sk.ID), Name: sk.Name, State: state[sk.ID], Step: step[sk.ID]}
+		out[i] = star{ID: int(sk.ID), Name: sk.Name, State: state[sk.ID], Step: step[sk.ID], Progress: progress[sk.ID]}
 		if sk.ParentID != nil {
 			out[i].Parent = int(*sk.ParentID)
 		}

@@ -224,8 +224,8 @@ func TestCoreFlow(t *testing.T) {
 	has(t, a.post(base+"/session", "skill", a.mission(base), "minutes", "30"), "Logged 30 minutes", "Today's mission", "1 of the last 7 days", "Today's session is logged")
 	has(t, a.post(base+"/cue", "cue", "my first coffee"), `value="my first coffee"`)
 	// The skill space is drawn from a list in the page: the next step and a completed one are marked.
-	has(t, a.get(base), `class="space"`, `data-state="next"`, `data-state="done" data-step="`)
-	has(t, a.get("/"), `data-state="next" data-step="1">Golang`)
+	has(t, a.get(base), `class="sky"`, `data-state="next"`, `data-state="done" data-step="`)
+	has(t, a.get("/"), `data-state="next" data-step="1" data-progress="0">Golang`)
 	has(t, a.post(base+"/change", "op", "set_minutes", "minutes", "10"), "Change pace to 10 min/day")
 	a.post(base+"/goal", "preset", "kotlin-stack")
 	page = a.get(base + "/history")

@@ -11,7 +11,7 @@
         placeholder="{{if .L.Claims}}Also 2 years of React and some Kubernetes…{{else}}I'm a senior Python developer with 8 years of Python and Django, PostgreSQL and REST APIs daily, and a bit of Docker.{{end}}"></textarea>
       <ul class="heard" aria-live="polite" aria-label="Skills recognised so far"></ul>
       <div class="row">
-        <button class="primary">{{if .L.Claims}}Add these{{else}}That's me{{end}}</button>
+        <button class="primary" data-reveal="{{if .L.Claims}}Add{{else}}See where{{end}}">{{if .L.Claims}}Add these{{else}}That's me{{end}}</button>
         {{if not .L.Claims}}<button type="button" data-type-example hidden>Show me an example</button>{{end}}
       </div>
     </form>
@@ -34,16 +34,15 @@
     <p class="muted">Years and custom skills live on the <a href="/l/{{.L.ID}}/profile">full profile</a>.</p>
     {{end}}
   </section>
-  <figure class="space" aria-label="Your skills as a map of stars">{{template "space" .}}</figure>
 </div>
 
 {{if .L.Claims}}
 <section class="go" id="go">
   <h2>Where could you go?</h2>
-  <p class="sub">Ranked by how much of the way you have already covered.</p>
+  <p class="sub">Ranked by how much of the way you have already covered. Point at one and the sky shows you the road.</p>
   <div class="dests">
     {{range .Destinations}}
-    <form method="post" action="/l/{{$.L.ID}}/goal" class="dest">
+    <form method="post" action="/l/{{$.L.ID}}/goal" class="dest" data-route="{{.Route}}">
       <input type="hidden" name="from" value="start"><input type="hidden" name="preset" value="{{.Goal.ID}}">
       <h3>{{.Goal.Name}}</h3>
       <p class="covered"><b>{{pct .Covered}}%</b> already yours</p>

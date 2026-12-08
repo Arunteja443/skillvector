@@ -28,7 +28,7 @@
 <ol class="steps">
 {{range $i, $s := .V.Steps}}
 {{$next := and $.V.Next (eq $.V.Next.Skill $s.Skill)}}
-<li id="s{{num $s.Skill}}" class="step {{$s.Status}} {{if $s.Locked}}locked{{end}} {{if $next}}next{{end}}">
+<li id="s{{num $s.Skill}}" data-star="{{num $s.Skill}}" class="step {{$s.Status}} {{if $s.Locked}}locked{{end}} {{if $next}}next{{end}}">
   <span class="n">{{if not $s.Open}}<svg class="i" aria-label="{{label $s.Status}}"><use href="#i-check"/></svg>{{else if $s.Locked}}<svg class="i" aria-label="Locked"><use href="#i-lock"/></svg>{{else}}{{$s.N}}{{end}}</span>
   <details {{if or $next (eq $s.Status "in_progress") (eq $s.Status "blocked") (index $.L.Assessments $s.Skill).Questions}}open{{end}}>
     <summary>

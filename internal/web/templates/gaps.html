@@ -23,7 +23,7 @@
   <thead><tr><th>Skill</th><th>Why it is here</th><th>Needs</th><th>You have</th><th>Verdict</th><th class="right">Hours</th><th></th></tr></thead>
   <tbody>
   {{range $g := .V.Analysis.Gaps}}
-  <tr>
+  <tr data-star="{{num $g.Skill}}">
     <td><b>{{$g.Name}}</b>{{if custom $g.Skill}} <span class="tag">custom</span>{{end}}<br><span class="tag {{$g.Kind}}">{{$g.Kind}}</span></td>
     <td>{{$g.Why}}</td>
     <td>{{$g.Required}}</td>

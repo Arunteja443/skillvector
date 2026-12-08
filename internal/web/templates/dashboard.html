@@ -1,14 +1,10 @@
 {{define "content"}}
 {{if .L.Goal.Targets}}
-<div class="stage">
-  <header class="pagehead">
-    <h1>{{.L.Goal.Name}}</h1>
-    <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
-    {{with .V.Next}}<p class="lead">You are {{pct $.V.Analysis.KnownShare}}% of the way before you start. Next star: <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a>.</p>{{end}}
-  </header>
-  <figure class="space" data-cx="0.62" data-peek="/l/{{.L.ID}}/peek" aria-label="Your skills and learning path as a map of stars">{{template "space" .}}</figure>
-  <aside class="peek" hidden aria-live="polite"></aside>
-</div>
+<header class="pagehead arrive">
+  <h1>{{.L.Goal.Name}}</h1>
+  <p class="sub">{{if .L.Role}}{{.L.Role}} <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg> {{end}}{{.L.Goal.Kind}} goal · {{.L.Strategy}} strategy</p>
+  {{with .V.Next}}<p class="lead">You are {{pct $.V.Analysis.KnownShare}}% of the way before you start. You are standing at <b>{{.Name}}</b>.</p>{{end}}
+</header>
 
 <section class="route" aria-label="Distance to the goal">
   <div class="route-ends"><span>Starting from zero</span><span>{{.L.Goal.Name}}</span></div>
@@ -82,6 +78,10 @@
         {{end}}
         <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">Open the step</a>
       </div>
+      {{range $.V.Steps}}{{if and .Open (ne .Skill $.V.Next.Skill)}}
+      <p class="after" data-star="{{num .Skill}}"><svg class="i" aria-hidden="true"><use href="#i-{{if .Locked}}lock{{else}}arrow{{end}}"/></svg>
+        <span>After this: <b>{{.Name}}</b>, {{hrs .HoursLeft}} h{{if .Locked}}. It opens when {{index .WaitingOn 0}} is done{{end}}.{{with $.V.UnlockedBy .Name}} Beyond it: {{index . 0}}.{{end}}</span></p>
+      {{break}}{{end}}{{end}}
       <form method="post" action="/l/{{$.L.ID}}/cue" class="cue">
         <label for="cue">When will you do it?</label>
         <span>After <input id="cue" name="cue" value="{{$.L.Cue}}" maxlength="80" placeholder="my first coffee" autocomplete="off"> I will do my {{.Minutes}} minutes.</span>
@@ -124,7 +124,7 @@
     <h2>The road ahead</h2>
     <ol class="ahead">
       {{range .V.Steps}}
-      <li class="{{.Status}} {{if .Locked}}locked{{end}} {{if and $.V.Next (eq $.V.Next.Skill .Skill)}}next{{end}}">
+      <li data-star="{{num .Skill}}" class="{{.Status}} {{if .Locked}}locked{{end}} {{if and $.V.Next (eq $.V.Next.Skill .Skill)}}next{{end}}">
         <a href="/l/{{$.L.ID}}/path#s{{num .Skill}}">{{.Name}}</a>
         <small class="num">{{if .Open}}{{if .Locked}}waits for {{index .WaitingOn 0}}{{else}}{{hrs .HoursLeft}} h left{{end}}{{else}}{{label .Status}}{{end}}</small>
       </li>
