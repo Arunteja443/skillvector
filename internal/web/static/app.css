@@ -409,9 +409,11 @@ figcaption { font-size: .82rem; color: var(--muted); margin-top: .9rem; display:
 @media (max-width: 56rem) {
   .side, .bare .side { position: sticky; top: 0; bottom: auto; width: auto; flex-direction: row; gap: .5rem; padding: .5rem .75rem; overflow-x: auto; border: 0; border-bottom: 1px solid var(--line); }
   .side nav { display: flex; width: auto; }
-  .side nav a { padding: .4rem .55rem; }
+  .side nav { gap: .1rem; }
+  .side nav a { padding: .4rem .35rem; }
   .who { display: none; }
-  main, .bare main { margin: 0; padding: 40vh 1.1rem 6rem; }
+  /* the sky is the header here; below it the page gets its own ground so star names never sit under text */
+  main, .bare main { margin: 0; padding: 40vh 1.1rem 6rem; background: linear-gradient(180deg, transparent 33vh, color-mix(in oklab, var(--bg) 90%, transparent) 44vh); }
   .sky::after { background: linear-gradient(180deg, transparent 30%, var(--bg) 62%); }
   .sky figcaption { display: none; }
   h1 { font-size: 2.2rem; }

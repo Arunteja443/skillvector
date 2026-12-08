@@ -160,9 +160,9 @@ function sky(fig) {
         const f = (now - since) / span;
         if (!since || f <= 0 || f >= 1) continue;
         ctx.strokeStyle = ink[tone]; ctx.lineWidth = 2;
-        ctx.globalAlpha = 1 - f; ring(s.x, s.y, r + f * reach);
-        if (reach > 100) for (let i = 0; i < 18; i++) { // a finished step throws light
-          const a = i * 0.349 + s.step, r0 = r + f * 30, r1 = r + f * reach;
+        ctx.globalAlpha = 1 - f; ring(s.x, s.y, r + f * reach * (reach > 100 ? 0.45 : 1));
+        if (reach > 100) for (let i = 0; i < 18; i++) { // a finished step throws light: sparks flying outward
+          const a = i * 0.349 + s.step, r0 = r + f * reach * (0.6 + 0.1 * (i % 3)), r1 = r + f * reach;
           ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a) * r0, s.y + Math.sin(a) * r0); ctx.lineTo(s.x + Math.cos(a) * r1, s.y + Math.sin(a) * r1); ctx.stroke();
         }
       }
